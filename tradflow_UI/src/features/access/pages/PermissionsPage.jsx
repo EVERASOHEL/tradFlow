@@ -123,7 +123,7 @@ export default function PermissionsPage() {
       <ErrorMessage>{error?.data?.message || error?.error || ""}</ErrorMessage>
 
       {/* ── Dense flat table ── */}
-      <section className="management-card">
+      <section className="management-card permission-table-card">
         {isLoading ? (
           <p className="access-empty">Loading permissions…</p>
         ) : filtered.length === 0 ? (
@@ -133,8 +133,8 @@ export default function PermissionsPage() {
               : "No permissions found."}
           </p>
         ) : (
-          <div className="management-table-wrap">
-            <table className="management-table">
+          <div className="management-table-wrap permission-table-wrap">
+            <table className="management-table permission-table">
               <thead>
                 <tr>
                   <th>#</th>

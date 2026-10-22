@@ -18,6 +18,7 @@ import PurchasesPage from "../features/purchases/pages/PurchasesPage";
 import ImportsPage from "../features/purchases/pages/ImportsPage";
 import SalesPage from "../features/sales/pages/SalesPage";
 import StockPage from "../features/stock/pages/StockPage";
+import PartiesPage from "../features/parties/pages/PartiesPage";
 
 export default function AppRoutes() {
   return (
@@ -37,6 +38,7 @@ export default function AppRoutes() {
           <Route path={ROUTES.IMPORTS} element={<ImportsPage />} />
           <Route path={ROUTES.SALES} element={<SalesPage />} />
           <Route path={ROUTES.STOCK} element={<StockPage />} />
+          <Route path={ROUTES.PARTIES} element={<PartiesPage />} />
 
           {/* Admin only Settings routes */}
           <Route element={<AdminRoute />}>

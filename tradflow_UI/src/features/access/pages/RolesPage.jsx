@@ -234,20 +234,33 @@ function RoleDialog({ draft, onClose, onSave, isLoading }) {
 
 /* ── Permissions viewer dialog ───────────────────────────── */
 function RolePermissionsDialog({ role, permissions, isLoading, error, onClose }) {
+  const [filterText, setFilterText] = useState("");
   const assigned = role?.permissions ?? [];
-  const byCode   = new Map(permissions.map((p) => [p.code, p]));
+  const byCode   = useMemo(() => new Map(permissions.map((p) => [p.code, p])), [permissions]);
 
-  const grouped = assigned.reduce((acc, perm) => {
-    const code     = typeof perm === "string" ? perm : perm.code;
-    const resolved = typeof perm === "object" ? perm : byCode.get(code);
-    const module   = resolved?.module || code?.split("_")[0] || "OTHER";
-    (acc[module] ||= []).push({
-      code,
-      name:        resolved?.name        || code,
-      description: resolved?.description || "",
-    });
-    return acc;
-  }, {});
+  const resolvedList = useMemo(() => {
+    return assigned.map((perm) => {
+      const code = typeof perm === "string" ? perm : perm.code;
+      const resolved = typeof perm === "object" ? perm : byCode.get(code);
+      return {
+        id: resolved?.id || code,
+        code,
+        name: resolved?.name || code,
+        module: resolved?.module || code?.split("_")[0] || "OTHER",
+        description: resolved?.description || "",
+      };
+    }).sort((a, b) => a.module.localeCompare(b.module) || a.name.localeCompare(b.name));
+  }, [assigned, byCode]);
+
+  const filtered = useMemo(() => {
+    const term = filterText.trim().toLowerCase();
+    if (!term) return resolvedList;
+    return resolvedList.filter((p) =>
+      [p.name, p.code, p.module, p.description].some((v) =>
+        String(v).toLowerCase().includes(term)
+      )
+    );
+  }, [resolvedList, filterText]);
 
   return (
     <div className="access-modal-backdrop">
@@ -257,7 +270,7 @@ function RolePermissionsDialog({ role, permissions, isLoading, error, onClose })
             <p className="access-kicker">Associated access</p>
             <h2 id="rpd-title">{role?.name || "Role permissions"}</h2>
             <p style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-              Permissions inherited by this role.
+              Permissions inherited by this role ({resolvedList.length} total).
             </p>
           </div>
           <button type="button" className="access-close" onClick={onClose} aria-label="Close">×</button>
@@ -270,28 +283,69 @@ function RolePermissionsDialog({ role, permissions, isLoading, error, onClose })
         ) : assigned.length === 0 ? (
           <p className="access-empty">This role has no permissions assigned.</p>
         ) : (
-          <div className="permission-detail__groups">
-            {Object.entries(grouped).map(([module, items]) => (
-              <div className="permission-detail__group" key={module}>
-                <div className="permission-detail__module">
-                  {module}
-                  <span>{items.length}</span>
-                </div>
-                {items.map((p) => (
-                  <div className="permission-detail__item" key={p.code}>
-                    <span className="permission-detail__check">✓</span>
-                    <span>
-                      <strong>{p.name}</strong>
-                      <small>
-                        {p.code}
-                        {p.description ? ` · ${p.description}` : ""}
-                      </small>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+          <>
+            <div style={{ marginTop: 8, marginBottom: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+              <input
+                className="access-search"
+                style={{ flex: 1, maxWidth: 300, height: 32, fontSize: 12 }}
+                placeholder="Filter permissions in this role…"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+              />
+              <span style={{ fontSize: 11, color: "#64748b" }}>
+                Showing <strong>{filtered.length}</strong> of {assigned.length} permissions
+              </span>
+            </div>
+
+            <div className="permission-view-table-wrap">
+              <table className="management-table permission-view-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 36, textAlign: "center" }}>#</th>
+                    <th style={{ width: 110 }}>Module</th>
+                    <th>Permission Name</th>
+                    <th>Code</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} style={{ textAlign: "center", padding: "24px", color: "#64748b" }}>
+                        No permissions match "{filterText}"
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((p, idx) => (
+                      <tr key={p.code}>
+                        <td style={{ color: "#94a3b8", fontSize: 11, textAlign: "center" }}>{idx + 1}</td>
+                        <td>
+                          <span style={{
+                            display: "inline-block",
+                            padding: "2px 7px",
+                            borderRadius: "4px",
+                            background: "#eff6ff",
+                            color: "#1d4ed8",
+                            fontSize: 10,
+                            fontWeight: 700,
+                            letterSpacing: "0.04em",
+                            textTransform: "uppercase",
+                          }}>
+                            {p.module}
+                          </span>
+                        </td>
+                        <td><strong>{p.name}</strong></td>
+                        <td><code>{p.code}</code></td>
+                        <td style={{ color: "#64748b", fontSize: 11, maxWidth: 260 }}>
+                          {p.description || <span style={{ color: "#cbd5e1" }}>—</span>}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         <div className="access-modal__actions">

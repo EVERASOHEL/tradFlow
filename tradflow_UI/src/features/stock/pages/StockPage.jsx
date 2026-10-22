@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
 import Loader from "../../../components/common/Loader/Loader";
@@ -17,7 +17,10 @@ export default function StockPage() {
   const [search, setSearch] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState("");
+  const [stockPage, setStockPage] = useState(1);
+  const [stockPageSize, setStockPageSize] = useState(25);
   const [ledgerPage, setLedgerPage] = useState(1);
+  const [ledgerPageSize, setLedgerPageSize] = useState(25);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
 
   // Queries
@@ -44,13 +47,68 @@ export default function StockPage() {
     {
       companyId: activeCompany?.id,
       movementType: ledgerTypeFilter,
-      page: Math.max(ledgerPage - 1, 0),
-      size: 50,
     },
     { skip: !activeCompany?.id }
   );
 
   const [adjustStock, { isLoading: isAdjusting, error: adjustError }] = useAdjustStockMutation();
+
+  // Pagination - Live Stock Inventory (Default 25)
+  const stockTotalCount = stockItems.length;
+  const stockTotalPages = Math.max(1, Math.ceil(stockTotalCount / stockPageSize));
+  const paginatedStockItems = useMemo(() => {
+    const start = (stockPage - 1) * stockPageSize;
+    return stockItems.slice(start, start + stockPageSize);
+  }, [stockItems, stockPage, stockPageSize]);
+  const stockStartIndex = stockTotalCount === 0 ? 0 : (stockPage - 1) * stockPageSize + 1;
+  const stockEndIndex = Math.min(stockPage * stockPageSize, stockTotalCount);
+
+  // Pagination - Movement Audit Ledger (Default 25)
+  const ledgerTotalCount = movements.length;
+  const ledgerTotalPages = Math.max(1, Math.ceil(ledgerTotalCount / ledgerPageSize));
+  const paginatedMovements = useMemo(() => {
+    const start = (ledgerPage - 1) * ledgerPageSize;
+    return movements.slice(start, start + ledgerPageSize);
+  }, [movements, ledgerPage, ledgerPageSize]);
+  const ledgerStartIndex = ledgerTotalCount === 0 ? 0 : (ledgerPage - 1) * ledgerPageSize + 1;
+  const ledgerEndIndex = Math.min(ledgerPage * ledgerPageSize, ledgerTotalCount);
+
+  const renderPaginationButtons = (currentPage, totalPages, setPageFn) => {
+    const pages = [];
+    let startPage = Math.max(1, currentPage - 2);
+    let endPage = Math.min(totalPages, currentPage + 2);
+
+    if (startPage > 1) {
+      pages.push(1);
+      if (startPage > 2) pages.push("...");
+    }
+
+    for (let pNum = startPage; pNum <= endPage; pNum++) {
+      pages.push(pNum);
+    }
+
+    if (endPage < totalPages) {
+      if (endPage < totalPages - 1) pages.push("...");
+      pages.push(totalPages);
+    }
+
+    return pages.map((pNum, idx) =>
+      pNum === "..." ? (
+        <span key={`dots-${idx}`} style={{ padding: "0 4px", color: "#94a3b8", fontSize: "11px" }}>
+          ...
+        </span>
+      ) : (
+        <button
+          key={pNum}
+          type="button"
+          className={`btn-pagination-page ${currentPage === pNum ? "btn-pagination-page--active" : ""}`}
+          onClick={() => setPageFn(pNum)}
+        >
+          {pNum}
+        </button>
+      )
+    );
+  };
 
   // Metrics
   const totalProducts = stockItems.length;
@@ -184,14 +242,20 @@ export default function StockPage() {
                 type="text"
                 placeholder="Search code, product name, SKU..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setStockPage(1);
+                }}
               />
             </div>
             <label className="stock-checkbox-compact">
               <input
                 type="checkbox"
                 checked={lowStockOnly}
-                onChange={(e) => setLowStockOnly(e.target.checked)}
+                onChange={(e) => {
+                  setLowStockOnly(e.target.checked);
+                  setStockPage(1);
+                }}
               />
               <span>⚠️ Low Stock Only</span>
             </label>
@@ -201,7 +265,10 @@ export default function StockPage() {
             <select
               className="stock-filter-select-compact"
               value={ledgerTypeFilter}
-              onChange={(e) => setLedgerTypeFilter(e.target.value)}
+              onChange={(e) => {
+                setLedgerTypeFilter(e.target.value);
+                setLedgerPage(1);
+              }}
             >
               <option value="">All Movements</option>
               <option value="IN">📥 Inward (Purchases / Additions)</option>
@@ -246,7 +313,7 @@ export default function StockPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {stockItems.map((item) => {
+                    {paginatedStockItems.map((item) => {
                       const stock = Number(item.currentStock || 0);
                       const isZero = stock <= 0;
                       const isLow = item.isLowStock;
@@ -254,16 +321,16 @@ export default function StockPage() {
                       return (
                         <tr key={item.productId} className={isZero ? "row-out-stock" : ""}>
                           <td>
-                            <div className="stock-product-cell">
+                            <div className="stock-product-cell" title={`${item.productName || ""} (${item.productCode || ""})`}>
                               <div className="stock-product-chip">
                                 {(item.productName || "P").charAt(0).toUpperCase()}
                               </div>
-                              <div>
-                                <div>
-                                  <span className="stock-sku-badge">{item.productCode}</span>
-                                  <strong>{item.productName}</strong>
-                                </div>
-                                {item.sku && <small className="text-muted">SKU: {item.sku}</small>}
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "260px" }}>
+                                <span className="stock-sku-badge">{item.productCode}</span>
+                                <strong style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                  {item.productName}
+                                </strong>
+                                {item.sku && <small className="text-muted" style={{ marginLeft: "2px" }}>({item.sku})</small>}
                               </div>
                             </div>
                           </td>
@@ -306,6 +373,75 @@ export default function StockPage() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Integrated Stock Pagination Footer */}
+              <div className="stock-pagination">
+                <div className="pagination-left">
+                  <span className="pagination-entries-info">
+                    Showing <strong style={{ color: "#0f172a" }}>{stockStartIndex}</strong> to{" "}
+                    <strong style={{ color: "#0f172a" }}>{stockEndIndex}</strong> of{" "}
+                    <strong style={{ color: "#0f172a" }}>{stockTotalCount}</strong> items
+                  </span>
+                  <div className="pagination-pagesize-wrap">
+                    <span className="pagesize-label">Rows per page:</span>
+                    <select
+                      className="pagination-pagesize-select"
+                      value={stockPageSize}
+                      onChange={(e) => {
+                        setStockPageSize(Number(e.target.value));
+                        setStockPage(1);
+                      }}
+                    >
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pagination-controls">
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={stockPage <= 1}
+                    onClick={() => setStockPage(1)}
+                    title="First Page"
+                  >
+                    «
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={stockPage <= 1}
+                    onClick={() => setStockPage((p) => Math.max(p - 1, 1))}
+                    title="Previous Page"
+                  >
+                    ‹
+                  </button>
+
+                  {renderPaginationButtons(stockPage, stockTotalPages, setStockPage)}
+
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={stockPage >= stockTotalPages}
+                    onClick={() => setStockPage((p) => Math.min(p + 1, stockTotalPages))}
+                    title="Next Page"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={stockPage >= stockTotalPages}
+                    onClick={() => setStockPage(stockTotalPages)}
+                    title="Last Page"
+                  >
+                    »
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -344,7 +480,7 @@ export default function StockPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {movements.map((mov) => {
+                    {paginatedMovements.map((mov) => {
                       const isOut = mov.movementType === "OUT";
                       const isIn = mov.movementType === "IN";
 
@@ -353,13 +489,15 @@ export default function StockPage() {
                           <td style={{ whiteSpace: "nowrap" }}>
                             {mov.movementDate ? new Date(mov.movementDate).toLocaleString("en-IN") : "—"}
                           </td>
-                          <td>
-                            <strong>{mov.productName}</strong>
-                            <div className="text-muted" style={{ fontSize: "0.725rem" }}>
-                              {mov.productCode}
+                          <td className="stock-mov-product-cell" title={`${mov.productName || ""} (${mov.productCode || ""})`}>
+                            <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "260px" }}>
+                              {mov.productCode && <span className="stock-sku-badge">{mov.productCode}</span>}
+                              <strong className="stock-mov-product-name" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {mov.productName}
+                              </strong>
                             </div>
                           </td>
-                          <td>
+                          <td style={{ whiteSpace: "nowrap" }}>
                             <span
                               className={`mov-badge mov-badge--${
                                 isIn ? "in" : isOut ? "out" : "adj"
@@ -368,18 +506,18 @@ export default function StockPage() {
                               {isIn ? "📥 Inward (from Supplier)" : isOut ? "📤 Outward (to Customer)" : "⚖️ Adjustment (Warehouse)"}
                             </span>
                           </td>
-                          <td>
+                          <td style={{ whiteSpace: "nowrap" }}>
                             <strong>{mov.referenceType}</strong>
                             {mov.referenceNumber && (
                               <span className="ref-number"> ({mov.referenceNumber})</span>
                             )}
                           </td>
-                          <td className={`cell-num font-bold ${isIn ? "text-emerald" : isOut ? "text-rose" : "text-primary"}`}>
+                          <td className={`cell-num font-bold ${isIn ? "text-emerald" : isOut ? "text-rose" : "text-primary"}`} style={{ whiteSpace: "nowrap" }}>
                             {isIn ? `+${mov.quantity}` : isOut ? `-${mov.quantity}` : `${mov.quantity}`} PCS
                           </td>
-                          <td className="cell-num">{mov.stockBefore} PCS</td>
-                          <td className="cell-num font-bold">{mov.stockAfter} PCS</td>
-                          <td>{mov.performedByName || "System"}</td>
+                          <td className="cell-num" style={{ whiteSpace: "nowrap" }}>{mov.stockBefore} PCS</td>
+                          <td className="cell-num font-bold" style={{ whiteSpace: "nowrap" }}>{mov.stockAfter} PCS</td>
+                          <td style={{ whiteSpace: "nowrap" }}>{mov.performedByName || "System"}</td>
                           <td className="notes-col" title={mov.notes || ""}>
                             {mov.notes || "—"}
                           </td>
@@ -388,6 +526,75 @@ export default function StockPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Integrated Movement Ledger Pagination Footer */}
+              <div className="stock-pagination">
+                <div className="pagination-left">
+                  <span className="pagination-entries-info">
+                    Showing <strong style={{ color: "#0f172a" }}>{ledgerStartIndex}</strong> to{" "}
+                    <strong style={{ color: "#0f172a" }}>{ledgerEndIndex}</strong> of{" "}
+                    <strong style={{ color: "#0f172a" }}>{ledgerTotalCount}</strong> movements
+                  </span>
+                  <div className="pagination-pagesize-wrap">
+                    <span className="pagesize-label">Rows per page:</span>
+                    <select
+                      className="pagination-pagesize-select"
+                      value={ledgerPageSize}
+                      onChange={(e) => {
+                        setLedgerPageSize(Number(e.target.value));
+                        setLedgerPage(1);
+                      }}
+                    >
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pagination-controls">
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={ledgerPage <= 1}
+                    onClick={() => setLedgerPage(1)}
+                    title="First Page"
+                  >
+                    «
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={ledgerPage <= 1}
+                    onClick={() => setLedgerPage((p) => Math.max(p - 1, 1))}
+                    title="Previous Page"
+                  >
+                    ‹
+                  </button>
+
+                  {renderPaginationButtons(ledgerPage, ledgerTotalPages, setLedgerPage)}
+
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={ledgerPage >= ledgerTotalPages}
+                    onClick={() => setLedgerPage((p) => Math.min(p + 1, ledgerTotalPages))}
+                    title="Next Page"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-pagination-nav"
+                    disabled={ledgerPage >= ledgerTotalPages}
+                    onClick={() => setLedgerPage(ledgerTotalPages)}
+                    title="Last Page"
+                  >
+                    »
+                  </button>
+                </div>
               </div>
             </div>
           )}

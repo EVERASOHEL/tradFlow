@@ -44,7 +44,29 @@ public class PartyController {
     @PostMapping
     @PreAuthorize("hasAuthority('PARTY_MANAGE') or hasRole('ADMIN')")
     public ResponseEntity<ResultJson<PartyResponse>> create(@Valid @RequestBody PartyRequest request) {
-        return CommonResponse.created(partyService.create(request), "Supplier party created successfully");
+        return CommonResponse.created(partyService.create(request), "Party created successfully");
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('PARTY_MANAGE') or hasRole('ADMIN')")
+    public ResponseEntity<ResultJson<PartyResponse>> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody PartyRequest request
+    ) {
+        return CommonResponse.getData(partyService.update(id, request), "Party updated successfully");
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('PARTY_MANAGE') or hasRole('ADMIN')")
+    public ResponseEntity<ResultJson<Void>> delete(@PathVariable UUID id) {
+        partyService.delete(id);
+        return CommonResponse.getData((Void) null, "Party deactivated successfully");
+    }
+
+    @PatchMapping("/{id}/toggle-active")
+    @PreAuthorize("hasAuthority('PARTY_MANAGE') or hasRole('ADMIN')")
+    public ResponseEntity<ResultJson<PartyResponse>> toggleActive(@PathVariable UUID id) {
+        return CommonResponse.getData(partyService.toggleActive(id), "Party status updated successfully");
     }
 }
 

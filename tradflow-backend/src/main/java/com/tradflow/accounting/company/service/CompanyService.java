@@ -54,6 +54,10 @@ public class CompanyService {
                 .currencyCode(request.getCurrencyCode() == null ? "INR" : request.getCurrencyCode())
                 .financialYearStart(request.getFinancialYearStart())
                 .active(request.getActive() == null ? Boolean.TRUE : request.getActive())
+                .bankName(request.getBankName())
+                .accountNumber(request.getAccountNumber())
+                .ifscCode(request.getIfscCode())
+                .upiId(request.getUpiId())
                 .build();
 
         return toResponse(companyRepository.save(company));
@@ -70,20 +74,37 @@ public class CompanyService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CompanyResponse> getPage(String company, String state, String city, int page, int size) {
+    public Page<CompanyResponse> getPage(String search, String company, String state, String city, String status, int page, int size) {
         int normalizedPage = Math.max(0, page);
         int normalizedSize = size <= 0 ? 50 : size;
 
         Specification<Company> spec = (root, query, cb) -> cb.conjunction();
 
+        if (search != null && !search.isBlank()) {
+            String term = "%" + search.trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) -> cb.or(
+                    cb.like(cb.lower(root.get("companyName")), term),
+                    cb.like(cb.lower(root.get("companyCode")), term),
+                    cb.like(cb.lower(cb.coalesce(root.get("tradeName"), "")), term),
+                    cb.like(cb.lower(cb.coalesce(root.get("city"), "")), term),
+                    cb.like(cb.lower(cb.coalesce(root.get("email"), "")), term),
+                    cb.like(cb.lower(cb.coalesce(root.get("gstin"), "")), term),
+                    cb.like(cb.lower(cb.coalesce(root.get("pan"), "")), term)
+            ));
+        }
+
         if (company != null && !company.isBlank()) {
-            String term = company.trim().toLowerCase();
-            spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.get("companyName")), "%" + term + "%"));
+            String term = "%" + company.trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) -> cb.or(
+                    cb.like(cb.lower(root.get("companyName")), term),
+                    cb.like(cb.lower(root.get("companyCode")), term),
+                    cb.like(cb.lower(cb.coalesce(root.get("tradeName"), "")), term)
+            ));
         }
 
         if (city != null && !city.isBlank()) {
-            String term = city.trim().toLowerCase();
-            spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.get("city")), "%" + term + "%"));
+            String term = "%" + city.trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) -> cb.like(cb.lower(cb.coalesce(root.get("city"), "")), term));
         }
 
         if (state != null && !state.isBlank()) {
@@ -95,8 +116,21 @@ public class CompanyService {
             }
         }
 
+        if (status != null && !status.isBlank()) {
+            if ("active".equalsIgnoreCase(status.trim())) {
+                spec = spec.and((root, query, cb) -> cb.isTrue(root.get("active")));
+            } else if ("inactive".equalsIgnoreCase(status.trim())) {
+                spec = spec.and((root, query, cb) -> cb.isFalse(root.get("active")));
+            }
+        }
+
         Pageable pageable = PageRequest.of(normalizedPage, normalizedSize, Sort.by("companyName").ascending());
         return companyRepository.findAll(spec, pageable).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CompanyResponse> getPage(String company, String state, String city, int page, int size) {
+        return getPage(null, company, state, city, null, page, size);
     }
 
     @Transactional
@@ -124,6 +158,10 @@ public class CompanyService {
         if (request.getCurrencyCode() != null) company.setCurrencyCode(request.getCurrencyCode());
         company.setFinancialYearStart(request.getFinancialYearStart());
         if (request.getActive() != null) company.setActive(request.getActive());
+        company.setBankName(request.getBankName());
+        company.setAccountNumber(request.getAccountNumber());
+        company.setIfscCode(request.getIfscCode());
+        company.setUpiId(request.getUpiId());
 
         return toResponse(companyRepository.save(company));
     }
@@ -190,6 +228,10 @@ public class CompanyService {
                 .active(c.getActive())
                 .createdAt(c.getCreatedAt())
                 .updatedAt(c.getUpdatedAt())
+                .bankName(c.getBankName())
+                .accountNumber(c.getAccountNumber())
+                .ifscCode(c.getIfscCode())
+                .upiId(c.getUpiId())
                 .build();
     }
 }

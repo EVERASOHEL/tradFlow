@@ -16,6 +16,7 @@ export const stockApi = createApi({
           ...(companyId ? { companyId } : {}),
           ...(search ? { search } : {}),
           lowStockOnly,
+          size: 1000,
         },
       }),
       transformResponse: unwrapApiEnvelope,
@@ -23,13 +24,12 @@ export const stockApi = createApi({
     }),
 
     getStockMovements: builder.query({
-      query: ({ companyId, productId, movementType, page = 0, size = 50 } = {}) => ({
+      query: ({ companyId, productId, movementType, size = 1000 } = {}) => ({
         url: `${API_ENDPOINTS.stock}/movements`,
         params: {
           ...(companyId ? { companyId } : {}),
           ...(productId ? { productId } : {}),
           ...(movementType ? { movementType } : {}),
-          page,
           size,
         },
       }),

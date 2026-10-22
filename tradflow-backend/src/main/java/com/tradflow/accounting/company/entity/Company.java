@@ -82,4 +82,16 @@ public class Company extends Auditable {
     @Builder.Default
     @Column(name = "active", nullable = false)
     private Boolean active = true;
+
+    @Column(name = "bank_name", length = 100)
+    private String bankName;
+
+    @Column(name = "account_number", length = 30)
+    private String accountNumber;
+
+    @Column(name = "ifsc_code", length = 15)
+    private String ifscCode;
+
+    @Column(name = "upi_id", length = 100)
+    private String upiId;
 }

@@ -1,100 +1,143 @@
 import { useState, useMemo, useEffect } from "react";
 import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
-import { useCreateCustomerMutation } from "../salesApi";
+import SaleProductAutocomplete from "./SaleProductAutocomplete";
 import "../sales.css";
 
 const GST_RATES = [0, 5, 12, 18, 28];
 
-const DEFAULT_ACTIVE_CUSTOMERS = [
-  {
-    id: "cust-apex-01",
-    partyName: "Apex Electricals & Automation Ltd",
-    gstin: "07AAAAA0000A1Z5",
-    state: "Delhi",
-    phone: "+91 98765 43210",
-    email: "orders@apexelectricals.in",
-    active: true,
-    partyType: "CUSTOMER",
-  },
-  {
-    id: "cust-shreeji-02",
-    partyName: "Shreeji Power & Controls (Local Retail)",
-    gstin: "24BBBBB1111B1Z2",
-    state: "Gujarat",
-    phone: "+91 98250 12345",
-    email: "sales@shreejitraders.com",
-    active: true,
-    partyType: "CUSTOMER",
-  },
-  {
-    id: "cust-vtech-03",
-    partyName: "V-Tech Switchgears Pvt Ltd",
-    gstin: "06CCCCC2222C1Z8",
-    state: "Haryana",
-    phone: "+91 97110 55443",
-    email: "contact@vtechswitchgears.com",
-    active: true,
-    partyType: "CUSTOMER",
-  },
-  {
-    id: "cust-metro-04",
-    partyName: "Metro Electric Corporation",
-    gstin: "27DDDDD3333D1Z4",
-    state: "Maharashtra",
-    phone: "+91 98200 98765",
-    email: "billing@metroelectric.in",
-    active: true,
-    partyType: "CUSTOMER",
-  },
-];
+function CompanyHoverInfo({ company, label, badge = "🏢" }) {
+  if (!company) {
+    return <span style={{ color: "#94a3b8", fontSize: "0.82rem" }}>No Company Selected</span>;
+  }
+
+  return (
+    <div className="company-hover-container">
+      <span className="company-hover-trigger">
+        <span className="company-hover-icon">{badge}</span>
+        <strong className="company-hover-name">{company.companyName}</strong>
+        {company.companyCode && (
+          <span className="company-hover-code">({company.companyCode})</span>
+        )}
+        <span className="company-hover-info-badge">ℹ️ Details</span>
+      </span>
+
+      {/* Popover Card on Hover */}
+      <div className="company-hover-popover">
+        <div className="popover-header">
+          <span className="popover-badge">{label || "Company Information"}</span>
+          <h4 className="popover-name">{company.companyName}</h4>
+          {company.companyCode && <span className="popover-code">Code: {company.companyCode}</span>}
+        </div>
+
+        <div className="popover-body">
+          <div className="popover-row">
+            <span className="popover-label">GSTIN:</span>
+            <span className="popover-val">
+              {company.gstin ? <strong>{company.gstin}</strong> : <em style={{ color: "#94a3b8" }}>Unregistered</em>}
+            </span>
+          </div>
+
+          {company.pan && (
+            <div className="popover-row">
+              <span className="popover-label">PAN:</span>
+              <span className="popover-val"><strong>{company.pan}</strong></span>
+            </div>
+          )}
+
+          {(company.addressLine1 || company.city) && (
+            <div className="popover-row">
+              <span className="popover-label">Address:</span>
+              <span className="popover-val">
+                {[company.addressLine1, company.addressLine2, company.city, company.pincode].filter(Boolean).join(", ")}
+              </span>
+            </div>
+          )}
+
+          {company.phone && (
+            <div className="popover-row">
+              <span className="popover-label">Phone:</span>
+              <span className="popover-val">📞 {company.phone}</span>
+            </div>
+          )}
+
+          {company.email && (
+            <div className="popover-row">
+              <span className="popover-label">Email:</span>
+              <span className="popover-val">✉ {company.email}</span>
+            </div>
+          )}
+
+          {(company.bankName || company.upiId) && (
+            <div className="popover-bank-section">
+              <div className="popover-bank-title">🏦 Bank &amp; Remittance</div>
+              {company.bankName && (
+                <div className="popover-bank-val">
+                  {company.bankName}
+                  {company.accountNumber && ` · A/C ${company.accountNumber}`}
+                  {company.ifscCode && ` · IFSC ${company.ifscCode}`}
+                </div>
+              )}
+              {company.upiId && (
+                <div className="popover-bank-val">📲 UPI: <strong>{company.upiId}</strong></div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function SaleDialog({
   onClose,
   onSave,
   isLoading,
   error,
-  customers = [],
   products = [],
   company,
 }) {
   const [saleNumber, setSaleNumber] = useState(`INV-${Date.now().toString().slice(-6)}`);
   const [saleDate, setSaleDate] = useState(new Date().toISOString().slice(0, 10));
-  const [transactionType, setTransactionType] = useState("GST"); // 'GST' or 'NON_GST'
+
+  // Automatic GST Detection:
+  // If either GSTIN or PAN is entered -> GST Tax Invoice
+  // If neither (both are blank) -> Non-GST Bill (Zero Tax)
+  // Not selectable manually from the sales dialog.
+  const isGstInvoice = useMemo(() => {
+    const hasGst = Boolean(company?.gstin && company.gstin.trim().length > 0);
+    const hasPan = Boolean(company?.pan && company.pan.trim().length > 0);
+    return hasGst || hasPan;
+  }, [company?.gstin, company?.pan]);
+
+  const transactionType = isGstInvoice ? "GST" : "NON_GST";
   const [gstRate, setGstRate] = useState(18); // Invoice-level uniform GST rate
 
-  // Quick-Add Customer State
-  const [showAddCustomerModal, setShowAddCustomerModal] = useState(false);
-  const [newCustName, setNewCustName] = useState("");
-  const [newCustGstin, setNewCustGstin] = useState("");
-  const [newCustState, setNewCustState] = useState("Delhi");
-  const [newCustPhone, setNewCustPhone] = useState("");
-  const [localCustomCustomers, setLocalCustomCustomers] = useState([]);
+  // Customer is directly the company selected outside in the top header
+  const customerId = company?.id || "";
 
-  const [createCustomerMutation, { isLoading: isCreatingCust }] = useCreateCustomerMutation();
+  const selectedCustomer = useMemo(() => {
+    return {
+      id: company?.id,
+      name: company?.companyName,
+      partyName: company?.companyName,
+      companyCode: company?.companyCode,
+      gstin: company?.gstin,
+      pan: company?.pan,
+      city: company?.city,
+      state: company?.state || company?.stateName,
+      address: [company?.addressLine1, company?.addressLine2, company?.city, company?.pincode].filter(Boolean).join(", "),
+      phone: company?.phone,
+      email: company?.email,
+    };
+  }, [company]);
 
-  // Combine API customers + local added customers + fallback defaults
-  const activeCustomers = useMemo(() => {
-    const apiFiltered = customers.filter(
-      (c) => c.active !== false && (c.partyType === "CUSTOMER" || !c.partyType)
-    );
-    const combined = [...localCustomCustomers, ...apiFiltered];
-    if (combined.length > 0) return combined;
-    return DEFAULT_ACTIVE_CUSTOMERS;
-  }, [customers, localCustomCustomers]);
-
-  const [customerId, setCustomerId] = useState(activeCustomers[0]?.id || "");
   const [remarks, setRemarks] = useState("");
   const [otherCharges, setOtherCharges] = useState(0);
   const [roundOff, setRoundOff] = useState(0);
   const [paidAmount, setPaidAmount] = useState(0);
+  const [paymentMode, setPaymentMode] = useState("CREDIT"); // CASH | BANK | UPI | CREDIT
 
-  // Keep customerId synced to an active customer
-  useEffect(() => {
-    if (!customerId && activeCustomers.length > 0) {
-      setCustomerId(activeCustomers[0].id);
-    }
-  }, [activeCustomers, customerId]);
 
   const [items, setItems] = useState([
     {
@@ -119,25 +162,21 @@ export default function SaleDialog({
     }
   }, [products]);
 
-  // Selected customer details
-  const selectedCustomer = useMemo(
-    () => activeCustomers.find((c) => c.id === customerId) || activeCustomers[0],
-    [activeCustomers, customerId]
-  );
-
   // Determine if Inter-State (IGST) or Intra-State (CGST+SGST)
+  // Seller State: Gujarat (24)
   const isInterState = useMemo(() => {
     if (transactionType !== "GST") return false;
-    const companyGstin = company?.gstin || "";
-    const customerGstin = selectedCustomer?.gstin || "";
-    if (companyGstin.length >= 2 && customerGstin.length >= 2) {
-      return companyGstin.substring(0, 2) !== customerGstin.substring(0, 2);
+    const sellerStateCode = "24";
+    const customerGstin = company?.gstin || "";
+    if (customerGstin.length >= 2) {
+      return customerGstin.substring(0, 2) !== sellerStateCode;
     }
-    if (company?.state && selectedCustomer?.state) {
-      return company.state.trim().toLowerCase() !== selectedCustomer.state.trim().toLowerCase();
+    if (company?.state || company?.city) {
+      const stateOrCity = (company.state || company.city || "").toLowerCase();
+      return !stateOrCity.includes("gujarat") && !stateOrCity.includes("ahmedabad") && !stateOrCity.includes("surat") && !stateOrCity.includes("rajkot");
     }
     return false;
-  }, [transactionType, company, selectedCustomer]);
+  }, [transactionType, company]);
 
   const handleAddItem = () => {
     const defaultProd = products[0];
@@ -173,68 +212,6 @@ export default function SaleDialog({
     });
   };
 
-  // Quick add customer submit
-  const handleQuickAddCustomer = async (e) => {
-    e.preventDefault();
-    if (!newCustName.trim()) {
-      alert("Please enter customer name");
-      return;
-    }
-
-    try {
-      if (company?.id) {
-        const res = await createCustomerMutation({
-          companyId: company.id,
-          partyName: newCustName.trim(),
-          gstin: newCustGstin.trim() || null,
-          phone: newCustPhone.trim() || null,
-          address: newCustState.trim(),
-          partyType: "CUSTOMER",
-          active: true,
-        }).unwrap();
-
-        const created = res?.data || res;
-        if (created?.id) {
-          setLocalCustomCustomers((prev) => [created, ...prev]);
-          setCustomerId(created.id);
-        }
-      } else {
-        const localCust = {
-          id: `cust-custom-${Date.now()}`,
-          partyName: newCustName.trim(),
-          gstin: newCustGstin.trim() || "Unregistered",
-          state: newCustState,
-          phone: newCustPhone.trim(),
-          active: true,
-          partyType: "CUSTOMER",
-        };
-        setLocalCustomCustomers((prev) => [localCust, ...prev]);
-        setCustomerId(localCust.id);
-      }
-
-      setNewCustName("");
-      setNewCustGstin("");
-      setNewCustPhone("");
-      setShowAddCustomerModal(false);
-    } catch {
-      // Fallback local addition if network / company is offline
-      const localCust = {
-        id: `cust-custom-${Date.now()}`,
-        partyName: newCustName.trim(),
-        gstin: newCustGstin.trim() || "Unregistered",
-        state: newCustState,
-        phone: newCustPhone.trim(),
-        active: true,
-        partyType: "CUSTOMER",
-      };
-      setLocalCustomCustomers((prev) => [localCust, ...prev]);
-      setCustomerId(localCust.id);
-      setNewCustName("");
-      setNewCustGstin("");
-      setNewCustPhone("");
-      setShowAddCustomerModal(false);
-    }
-  };
 
   // Calculations using uniform invoice-level gstRate
   const calculatedItems = useMemo(() => {
@@ -314,6 +291,7 @@ export default function SaleDialog({
       customerName: selectedCustomer?.partyName || selectedCustomer?.name,
       customerGstin: selectedCustomer?.gstin,
       transactionType,
+      paymentMode,
       otherCharges: Number(otherCharges || 0),
       roundOff: Number(roundOff || 0),
       paidAmount: Number(paidAmount || 0),
@@ -344,9 +322,10 @@ export default function SaleDialog({
             <span className="sale-modal__icon">🧾</span>
             <div>
               <h2 className="sale-modal__title">Create Sales Invoice</h2>
-              <p className="sale-modal__sub">
-                Issue a GST tax invoice or Non-GST commercial sale with automated real-time stock deduction
-              </p>
+              <div className="sale-header-company-inline">
+                <span className="sale-header-label">Company:</span>
+                <CompanyHoverInfo company={company} label="Company Details" badge="🏢" />
+              </div>
             </div>
           </div>
           <button type="button" className="sale-modal__close" onClick={onClose} aria-label="Close">
@@ -360,22 +339,17 @@ export default function SaleDialog({
           {/* Section 1: Invoice Header Info */}
           <div className="sale-card">
             <div className="sale-card__header">
-              <h3>Invoice &amp; Transaction Details</h3>
-              <div className="sale-type-toggle">
-                <button
-                  type="button"
-                  className={`sale-type-btn ${transactionType === "GST" ? "active" : ""}`}
-                  onClick={() => setTransactionType("GST")}
-                >
-                  🇮🇳 GST Sales Invoice
-                </button>
-                <button
-                  type="button"
-                  className={`sale-type-btn ${transactionType === "NON_GST" ? "active" : ""}`}
-                  onClick={() => setTransactionType("NON_GST")}
-                >
-                  📄 Non-GST Sales (Zero-Tax)
-                </button>
+              <h3>Invoice Details</h3>
+              <div className="sale-auto-badge">
+                {isGstInvoice ? (
+                  <span className="badge-pill badge-pill--blue" title="Auto-detected: GSTIN or PAN registered on company">
+                    🇮🇳 GST Tax Invoice {company?.gstin ? `(${company.gstin})` : `(PAN: ${company?.pan})`}
+                  </span>
+                ) : (
+                  <span className="badge-pill badge-pill--teal" title="Auto-detected: Neither GSTIN nor PAN entered on company">
+                    📄 Non-GST Bill (Zero Tax)
+                  </span>
+                )}
               </div>
             </div>
 
@@ -402,70 +376,45 @@ export default function SaleDialog({
                 />
               </div>
 
-              <div className="sale-form-group">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label>Active Customer *</label>
-                  <button
-                    type="button"
-                    className="btn-quick-add-cust"
-                    onClick={() => setShowAddCustomerModal(true)}
-                  >
-                    + New Customer
-                  </button>
-                </div>
-                <select
-                  className="sale-select"
-                  value={customerId}
-                  onChange={(e) => setCustomerId(e.target.value)}
-                  required
-                >
-                  {activeCustomers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.partyName || c.name} {c.gstin ? `(${c.gstin})` : "(Unregistered)"}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {isGstInvoice ? (
+                <>
+                  <div className="sale-form-group">
+                    <label>GST Rate (Applied to all items) *</label>
+                    <select
+                      className="sale-select"
+                      value={gstRate}
+                      onChange={(e) => setGstRate(Number(e.target.value))}
+                    >
+                      {GST_RATES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}% GST Rate
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-              {transactionType === "GST" ? (
-                <div className="sale-form-group">
-                  <label>GST Rate (Applied to all items) *</label>
-                  <select
-                    className="sale-select"
-                    value={gstRate}
-                    onChange={(e) => setGstRate(Number(e.target.value))}
-                  >
-                    {GST_RATES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}% GST Rate
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div className="sale-form-group">
+                    <label>Tax Jurisdiction</label>
+                    <div className="sale-badge-display">
+                      {isInterState ? (
+                        <span className="badge-pill badge-pill--purple" title="Inter-State IGST applies">
+                          🌐 Inter-State IGST ({gstRate}%)
+                        </span>
+                      ) : (
+                        <span className="badge-pill badge-pill--blue" title="Intra-State CGST + SGST applies">
+                          🏢 Intra-State CGST ({gstRate / 2}%) + SGST ({gstRate / 2}%)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </>
               ) : (
-                <div className="sale-form-group">
+                <div className="sale-form-group" style={{ gridColumn: "span 2" }}>
                   <label>Tax Treatment</label>
                   <div className="sale-badge-display">
                     <span className="badge-pill badge-pill--teal">
-                      🚫 Non-GST Commercial (0% Tax Applied)
+                      🚫 Non-GST Bill (0% Tax · No GSTIN / PAN configured)
                     </span>
-                  </div>
-                </div>
-              )}
-
-              {transactionType === "GST" && (
-                <div className="sale-form-group" style={{ gridColumn: "span 4" }}>
-                  <label>Tax Treatment &amp; Jurisdiction</label>
-                  <div className="sale-badge-display">
-                    {isInterState ? (
-                      <span className="badge-pill badge-pill--purple">
-                        🌐 Inter-State IGST ({gstRate}%) — Different State
-                      </span>
-                    ) : (
-                      <span className="badge-pill badge-pill--blue">
-                        🏢 Intra-State CGST ({gstRate / 2}%) + SGST ({gstRate / 2}%) — Same State
-                      </span>
-                    )}
                   </div>
                 </div>
               )}
@@ -490,13 +439,14 @@ export default function SaleDialog({
               <table className="sale-items-table">
                 <thead>
                   <tr>
-                    <th style={{ width: "36%" }}>Product &amp; Available Stock</th>
-                    <th style={{ width: "14%" }}>Qty (PCS)</th>
-                    <th style={{ width: "16%" }}>Unit Price (₹)</th>
-                    <th style={{ width: "14%" }}>Discount (%)</th>
-                    <th style={{ width: "14%" }}>Taxable (₹)</th>
-                    <th style={{ width: "16%" }}>Total (₹)</th>
-                    <th style={{ width: "4%" }}></th>
+                    <th style={{ width: "38px", textAlign: "center" }}>#</th>
+                    <th style={{ minWidth: "300px" }}>Product &amp; Available Stock</th>
+                    <th style={{ width: "95px", textAlign: "center" }}>Qty (PCS)</th>
+                    <th style={{ width: "120px", textAlign: "right" }}>Unit Price (₹)</th>
+                    <th style={{ width: "95px", textAlign: "center" }}>Discount (%)</th>
+                    <th style={{ width: "120px", textAlign: "right" }}>Taxable (₹)</th>
+                    <th style={{ width: "130px", textAlign: "right" }}>Total (₹)</th>
+                    <th style={{ width: "36px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -507,36 +457,34 @@ export default function SaleDialog({
 
                     return (
                       <tr key={index}>
+                        <td style={{ textAlign: "center", color: "#64748b", fontWeight: 700, verticalAlign: "middle" }}>
+                          {index + 1}
+                        </td>
                         <td>
-                          <select
-                            className="sale-select"
+                          <SaleProductAutocomplete
+                            products={products}
                             value={item.productId}
-                            onChange={(e) => handleItemChange(index, "productId", e.target.value)}
-                            required
-                          >
-                            <option value="">-- Choose Product --</option>
-                            {products.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.productName || p.name} ({p.productCode || p.code || p.sku || "PROD"})
-                              </option>
-                            ))}
-                          </select>
-                          <div className="sale-item-stock-info">
-                            <span
-                              className={`stock-indicator ${
-                                currentStock <= 0
-                                  ? "stock-out"
-                                  : isLowStock
-                                  ? "stock-warning"
-                                  : "stock-ok"
-                              }`}
-                            >
-                              Current Stock: {currentStock} PCS
-                            </span>
-                            {isLowStock && (
-                              <span className="stock-alert-pill">⚠️ Exceeds Available</span>
-                            )}
-                          </div>
+                            onChange={(productId) => handleItemChange(index, "productId", productId)}
+                            placeholder="Type to search product or SKU..."
+                          />
+                          {prod && (
+                            <div className="sale-item-stock-info">
+                              <span
+                                className={`stock-indicator ${
+                                  currentStock <= 0
+                                    ? "stock-out"
+                                    : isLowStock
+                                    ? "stock-warning"
+                                    : "stock-ok"
+                                }`}
+                              >
+                                Current Stock: {currentStock} PCS
+                              </span>
+                              {isLowStock && (
+                                <span className="stock-alert-pill">⚠️ Exceeds Available</span>
+                              )}
+                            </div>
+                          )}
                         </td>
 
                         <td>
@@ -545,6 +493,7 @@ export default function SaleDialog({
                             min="1"
                             step="1"
                             className="sale-input"
+                            style={{ textAlign: "center" }}
                             value={item.quantity}
                             onChange={(e) => handleItemChange(index, "quantity", e.target.value)}
                             required
@@ -557,6 +506,7 @@ export default function SaleDialog({
                             min="0"
                             step="0.01"
                             className="sale-input"
+                            style={{ textAlign: "right" }}
                             value={item.unitPrice}
                             onChange={(e) => handleItemChange(index, "unitPrice", e.target.value)}
                             required
@@ -570,6 +520,7 @@ export default function SaleDialog({
                             max="100"
                             step="0.1"
                             className="sale-input"
+                            style={{ textAlign: "center" }}
                             value={item.discountPercent}
                             onChange={(e) =>
                               handleItemChange(index, "discountPercent", e.target.value)
@@ -581,7 +532,7 @@ export default function SaleDialog({
 
                         <td className="cell-num font-bold">{formatINR(item.lineTotal)}</td>
 
-                        <td>
+                        <td style={{ textAlign: "center" }}>
                           {items.length > 1 && (
                             <button
                               type="button"
@@ -598,6 +549,12 @@ export default function SaleDialog({
                   })}
                 </tbody>
               </table>
+            </div>
+            <div className="sale-table-footer-actions">
+              <Button type="button" variant="outline" size="sm" onClick={handleAddItem}>
+                + Add Another Product Line (Row #{items.length + 1})
+              </Button>
+              <span className="sale-items-count-badge">Total Products: {items.length} Lines</span>
             </div>
           </div>
 
@@ -688,15 +645,41 @@ export default function SaleDialog({
               </div>
 
               <div className="summary-row">
-                <span>Paid Amount (₹):</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  className="sale-summary-input"
-                  value={paidAmount}
-                  onChange={(e) => setPaidAmount(e.target.value)}
-                />
+                <span>Payment Mode:</span>
+                <select
+                  className="sale-summary-select"
+                  value={paymentMode}
+                  onChange={(e) => setPaymentMode(e.target.value)}
+                >
+                  <option value="CASH">💵 Cash</option>
+                  <option value="BANK">🏦 Bank Transfer (NEFT/IMPS)</option>
+                  <option value="UPI">📲 UPI</option>
+                  <option value="CREDIT">📋 30-Day Credit</option>
+                </select>
               </div>
+
+              {paymentMode !== "CREDIT" && (
+                <div className="summary-row">
+                  <span>Paid Now (₹):</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    className="sale-summary-input"
+                    value={paidAmount}
+                    onChange={(e) => setPaidAmount(e.target.value)}
+                    placeholder="0.00"
+                  />
+                </div>
+              )}
+
+              {paymentMode === "CREDIT" && (
+                <div className="summary-row" style={{ fontSize: "0.75rem", color: "#6b7280" }}>
+                  <span>Paid Now (₹):</span>
+                  <span style={{ fontStyle: "italic" }}>Full balance on credit (due in 30 days)</span>
+                </div>
+              )}
+
+              <div className="summary-divider" />
 
               <div className="summary-row due-row">
                 <span>Balance Due:</span>
@@ -707,6 +690,7 @@ export default function SaleDialog({
             </div>
           </div>
 
+
           <footer className="sale-modal__footer">
             <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Cancel
@@ -716,77 +700,8 @@ export default function SaleDialog({
             </Button>
           </footer>
         </form>
-
-        {/* Inline Quick Add Customer Modal */}
-        {showAddCustomerModal && (
-          <div className="quick-cust-overlay" onClick={() => setShowAddCustomerModal(false)}>
-            <div className="quick-cust-modal" onClick={(e) => e.stopPropagation()}>
-              <div className="quick-cust-header">
-                <h4>+ Add New Active Customer</h4>
-                <button type="button" onClick={() => setShowAddCustomerModal(false)}>✕</button>
-              </div>
-              <form onSubmit={handleQuickAddCustomer} className="quick-cust-form">
-                <div className="sale-form-group">
-                  <label>Customer / Firm Name *</label>
-                  <input
-                    type="text"
-                    className="sale-input"
-                    placeholder="e.g. Acme Electric Works"
-                    value={newCustName}
-                    onChange={(e) => setNewCustName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="sale-form-group">
-                  <label>GSTIN (Optional)</label>
-                  <input
-                    type="text"
-                    className="sale-input"
-                    placeholder="e.g. 07AAAAA0000A1Z5"
-                    value={newCustGstin}
-                    onChange={(e) => setNewCustGstin(e.target.value)}
-                  />
-                </div>
-                <div className="sale-form-group">
-                  <label>State / Region</label>
-                  <select
-                    className="sale-select"
-                    value={newCustState}
-                    onChange={(e) => setNewCustState(e.target.value)}
-                  >
-                    <option value="Delhi">Delhi (07)</option>
-                    <option value="Gujarat">Gujarat (24)</option>
-                    <option value="Maharashtra">Maharashtra (27)</option>
-                    <option value="Haryana">Haryana (06)</option>
-                    <option value="Uttar Pradesh">Uttar Pradesh (09)</option>
-                    <option value="Rajasthan">Rajasthan (08)</option>
-                    <option value="Karnataka">Karnataka (29)</option>
-                    <option value="Tamil Nadu">Tamil Nadu (33)</option>
-                  </select>
-                </div>
-                <div className="sale-form-group">
-                  <label>Contact Phone</label>
-                  <input
-                    type="text"
-                    className="sale-input"
-                    placeholder="+91 ..."
-                    value={newCustPhone}
-                    onChange={(e) => setNewCustPhone(e.target.value)}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 10 }}>
-                  <Button type="button" variant="outline" size="sm" onClick={() => setShowAddCustomerModal(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" variant="primary" size="sm" isLoading={isCreatingCust}>
-                    Save Customer
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
 }
+

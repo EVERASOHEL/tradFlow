@@ -16,11 +16,27 @@ const normalizePageData = (payload) => {
 export const purchasesApi = createApi({
   reducerPath: "purchasesApi",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Import", "Purchase", "Supplier", "MarketRates", "Stock"],
+  tagTypes: ["Import", "Purchase", "Supplier", "Customer", "Party", "MarketRates", "Stock"],
   endpoints: (builder) => ({
     // ==========================================
-    // SUPPLIERS / PARTIES
+    // SUPPLIERS / CUSTOMERS / PARTIES
     // ==========================================
+    getParties: builder.query({
+      query: ({ companyId, type = "SUPPLIER" } = {}) => ({
+        url: API_ENDPOINTS.parties,
+        params: {
+          type,
+          ...(companyId ? { companyId } : {}),
+        },
+      }),
+      transformResponse: unwrapApiEnvelope,
+      providesTags: (_res, _err, arg) => [
+        { type: "Party", id: "LIST" },
+        { type: "Supplier", id: "LIST" },
+        { type: "Customer", id: "LIST" },
+      ],
+    }),
+
     getSuppliers: builder.query({
       query: (companyId) => ({
         url: API_ENDPOINTS.parties,
@@ -30,7 +46,7 @@ export const purchasesApi = createApi({
         },
       }),
       transformResponse: unwrapApiEnvelope,
-      providesTags: [{ type: "Supplier", id: "LIST" }],
+      providesTags: [{ type: "Supplier", id: "LIST" }, { type: "Party", id: "LIST" }],
     }),
 
     createSupplier: builder.mutation({
@@ -39,7 +55,57 @@ export const purchasesApi = createApi({
         method: "POST",
         body,
       }),
-      invalidatesTags: [{ type: "Supplier", id: "LIST" }],
+      invalidatesTags: [{ type: "Supplier", id: "LIST" }, { type: "Party", id: "LIST" }],
+    }),
+
+    createParty: builder.mutation({
+      query: (body) => ({
+        url: API_ENDPOINTS.parties,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: [
+        { type: "Party", id: "LIST" },
+        { type: "Supplier", id: "LIST" },
+        { type: "Customer", id: "LIST" },
+      ],
+    }),
+
+    updateParty: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `${API_ENDPOINTS.parties}/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: [
+        { type: "Party", id: "LIST" },
+        { type: "Supplier", id: "LIST" },
+        { type: "Customer", id: "LIST" },
+      ],
+    }),
+
+    deleteParty: builder.mutation({
+      query: (id) => ({
+        url: `${API_ENDPOINTS.parties}/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: [
+        { type: "Party", id: "LIST" },
+        { type: "Supplier", id: "LIST" },
+        { type: "Customer", id: "LIST" },
+      ],
+    }),
+
+    togglePartyActive: builder.mutation({
+      query: (id) => ({
+        url: `${API_ENDPOINTS.parties}/${id}/toggle-active`,
+        method: "PATCH",
+      }),
+      invalidatesTags: [
+        { type: "Party", id: "LIST" },
+        { type: "Supplier", id: "LIST" },
+        { type: "Customer", id: "LIST" },
+      ],
     }),
 
     // ==========================================
@@ -187,8 +253,13 @@ export const purchasesApi = createApi({
 });
 
 export const {
+  useGetPartiesQuery,
   useGetSuppliersQuery,
   useCreateSupplierMutation,
+  useCreatePartyMutation,
+  useUpdatePartyMutation,
+  useDeletePartyMutation,
+  useTogglePartyActiveMutation,
   useGetImportsQuery,
   useGetImportQuery,
   useCreateImportMutation,

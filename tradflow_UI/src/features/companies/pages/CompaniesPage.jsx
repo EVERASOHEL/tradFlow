@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
@@ -38,11 +38,23 @@ export default function CompaniesPage() {
   const navigate = useNavigate();
   const { selectCompany } = useActiveCompany();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState(null);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [filters, setFilters] = useState({ company: "", state: "", city: "" });
+  const [filters, setFilters] = useState({ company: "", state: "", city: "", status: "" });
   const pageSize = 50;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch]);
 
   const handleLaunchCompany = (company) => {
     selectCompany(company);
@@ -52,9 +64,11 @@ export default function CompaniesPage() {
   const { data, isLoading, error, refetch } = useGetCompaniesQuery({
     page: Math.max(page - 1, 0),
     size: pageSize,
-    company: filters.company,
-    state: filters.state,
-    city: filters.city,
+    search: debouncedSearch.trim(),
+    company: filters.company.trim(),
+    state: filters.state.trim(),
+    city: filters.city.trim(),
+    status: filters.status,
   });
 
   const companies = getRecords(data);
@@ -63,25 +77,32 @@ export default function CompaniesPage() {
   const [updateCompany, updateState] = useUpdateCompanyMutation();
   const [deleteCompany] = useDeleteCompanyMutation();
 
-  const companyOptions = useMemo(() => Array.from(new Set(companies.map((company) => company.companyName).filter(Boolean))).sort(), [companies]);
+  const companyOptions = useMemo(() => {
+    const names = new Set();
+    companies.forEach((c) => {
+      if (c.companyName) names.add(c.companyName);
+      if (c.companyCode) names.add(c.companyCode);
+      if (c.tradeName) names.add(c.tradeName);
+    });
+    return Array.from(names).sort();
+  }, [companies]);
+
   const stateOptions = useMemo(() => Array.from(new Set(companies.map((company) => String(company.stateId ?? company.state ?? "")).filter(Boolean))).sort(), [companies]);
   const cityOptions = useMemo(() => Array.from(new Set(companies.map((company) => company.city).filter(Boolean))).sort(), [companies]);
 
-  const hasActiveFilters = Boolean(filters.company || filters.state || filters.city);
+  const hasActiveFilters = Boolean(filters.company || filters.state || filters.city || filters.status);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return companies;
+  const filtered = companies;
 
-    return companies.filter((company) =>
-      [company.companyCode, company.companyName, company.tradeName, company.city, company.country, company.email, String(company.stateId ?? company.state ?? "")]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(term))
-    );
-  }, [companies, search]);
-
-  const totalPages = Math.max(1, Math.ceil((recordsTotal || filtered.length) / pageSize));
+  const totalPages = Math.max(1, Math.ceil(recordsTotal / pageSize));
   const safePage = Math.min(page, totalPages);
+
+  const handleResetFilters = () => {
+    setFilters({ company: "", state: "", city: "", status: "" });
+    setSearch("");
+    setDebouncedSearch("");
+    setPage(1);
+  };
 
   const handleSave = async (event) => {
     event.preventDefault();
@@ -91,6 +112,10 @@ export default function CompaniesPage() {
       stateId: values.stateId ? Number(values.stateId) : null,
       active: values.active === "on",
       financialYearStart: values.financialYearStart || null,
+      bankName: values.bankName || null,
+      accountNumber: values.accountNumber || null,
+      ifscCode: values.ifscCode || null,
+      upiId: values.upiId || null,
     };
 
     try {
@@ -98,6 +123,10 @@ export default function CompaniesPage() {
         await updateCompany({ id: draft.id, ...payload }).unwrap();
       } else {
         await createCompany(payload).unwrap();
+        // Clear filters so the newly created company is immediately visible
+        setSearch("");
+        setDebouncedSearch("");
+        setFilters({ company: "", state: "", city: "", status: "" });
       }
       setDraft(null);
       setPage(1);
@@ -169,10 +198,7 @@ export default function CompaniesPage() {
             <button
               type="button"
               className="company-filter-reset-link"
-              onClick={() => {
-                setFilters({ company: "", state: "", city: "" });
-                setPage(1);
-              }}
+              onClick={handleResetFilters}
             >
               Reset filters
             </button>
@@ -180,7 +206,7 @@ export default function CompaniesPage() {
         </div>
         <div className="company-toolbar__right">
           <span className="company-count-badge">
-            <strong>{filtered.length}</strong> {filtered.length === 1 ? "company" : "companies"}
+            <strong>{recordsTotal}</strong> {recordsTotal === 1 ? "company" : "companies"}
           </span>
           <button
             type="button"
@@ -211,41 +237,74 @@ export default function CompaniesPage() {
           <div className="company-filter-grid">
             <label className="filter-control">
               <span className="filter-control__label">Company</span>
-              <select
+              <input
+                type="text"
                 className="filter-control__select"
+                placeholder="Type code, name, or pick..."
+                list="company-filter-options"
                 value={filters.company}
-                onChange={(event) => setFilters({ ...filters, company: event.target.value })}
-              >
-                <option value="">All companies</option>
+                onChange={(event) => {
+                  setFilters({ ...filters, company: event.target.value });
+                  setPage(1);
+                }}
+              />
+              <datalist id="company-filter-options">
                 {companyOptions.map((company) => (
-                  <option key={company} value={company}>{company}</option>
+                  <option key={company} value={company} />
                 ))}
-              </select>
+              </datalist>
             </label>
             <label className="filter-control">
               <span className="filter-control__label">State ID</span>
-              <select
+              <input
+                type="text"
                 className="filter-control__select"
+                placeholder="State ID (e.g. 24)..."
+                list="state-filter-options"
                 value={filters.state}
-                onChange={(event) => setFilters({ ...filters, state: event.target.value })}
-              >
-                <option value="">All states</option>
+                onChange={(event) => {
+                  setFilters({ ...filters, state: event.target.value });
+                  setPage(1);
+                }}
+              />
+              <datalist id="state-filter-options">
                 {stateOptions.map((state) => (
-                  <option key={state} value={state}>{state}</option>
+                  <option key={state} value={state} />
                 ))}
-              </select>
+              </datalist>
             </label>
             <label className="filter-control">
               <span className="filter-control__label">City</span>
+              <input
+                type="text"
+                className="filter-control__select"
+                placeholder="City name..."
+                list="city-filter-options"
+                value={filters.city}
+                onChange={(event) => {
+                  setFilters({ ...filters, city: event.target.value });
+                  setPage(1);
+                }}
+              />
+              <datalist id="city-filter-options">
+                {cityOptions.map((city) => (
+                  <option key={city} value={city} />
+                ))}
+              </datalist>
+            </label>
+            <label className="filter-control">
+              <span className="filter-control__label">Status</span>
               <select
                 className="filter-control__select"
-                value={filters.city}
-                onChange={(event) => setFilters({ ...filters, city: event.target.value })}
+                value={filters.status}
+                onChange={(event) => {
+                  setFilters({ ...filters, status: event.target.value });
+                  setPage(1);
+                }}
               >
-                <option value="">All cities</option>
-                {cityOptions.map((city) => (
-                  <option key={city} value={city}>{city}</option>
-                ))}
+                <option value="">All statuses</option>
+                <option value="active">Active only</option>
+                <option value="inactive">Inactive only</option>
               </select>
             </label>
             <div className="filter-actions">
@@ -253,10 +312,7 @@ export default function CompaniesPage() {
                 size="sm"
                 variant="secondary"
                 type="button"
-                onClick={() => {
-                  setFilters({ company: "", state: "", city: "" });
-                  setPage(1);
-                }}
+                onClick={handleResetFilters}
               >
                 Reset
               </Button>
@@ -507,6 +563,42 @@ function CompanyDialog({ draft, onClose, onSave, isLoading, error }) {
               <input type="checkbox" name="active" defaultChecked={draft.active !== false} />
               Active status
             </label>
+          </div>
+
+          {/* Bank & Payment Details Section */}
+          <div className="company-dialog-field full-width" style={{ gridColumn: "1 / -1", marginTop: "8px" }}>
+            <div style={{
+              fontSize: "0.7rem",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              color: "#0284c7",
+              marginBottom: "8px",
+              paddingBottom: "4px",
+              borderBottom: "1px solid #bae6fd"
+            }}>
+              🏦 Bank &amp; Payment Details (Printed on Sales Invoices)
+            </div>
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="bankName">Bank Name</label>
+            <input id="bankName" name="bankName" defaultValue={draft.bankName || ""} maxLength={100} placeholder="e.g. State Bank of India" />
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="accountNumber">Account Number</label>
+            <input id="accountNumber" name="accountNumber" defaultValue={draft.accountNumber || ""} maxLength={30} placeholder="e.g. 123456789012" />
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="ifscCode">IFSC Code</label>
+            <input id="ifscCode" name="ifscCode" defaultValue={draft.ifscCode || ""} maxLength={15} placeholder="e.g. SBIN0001234" />
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="upiId">UPI ID / VPA</label>
+            <input id="upiId" name="upiId" defaultValue={draft.upiId || ""} maxLength={100} placeholder="e.g. company@ybl" />
           </div>
         </div>
 

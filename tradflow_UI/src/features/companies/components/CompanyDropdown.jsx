@@ -158,8 +158,19 @@ export default function CompanyDropdown() {
             )}
           </div>
 
-          {isAdmin && (
-            <div className="company-dropdown-footer">
+          <div className="company-dropdown-footer">
+            {activeCompany && (
+              <Link
+                to={ROUTES.SETTINGS_COMPANIES}
+                className="company-dropdown-manage-link"
+                style={{ color: "#0284c7", fontWeight: 600 }}
+                onClick={() => setIsOpen(false)}
+                title="Configure bank details, GSTIN, address for your active company"
+              >
+                ⚙️ Configure My Company →
+              </Link>
+            )}
+            {isAdmin && (
               <Link
                 to={ROUTES.SETTINGS_COMPANIES}
                 className="company-dropdown-manage-link"
@@ -167,8 +178,8 @@ export default function CompanyDropdown() {
               >
                 Manage all companies →
               </Link>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>

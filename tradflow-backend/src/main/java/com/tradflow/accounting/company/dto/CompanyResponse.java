@@ -33,4 +33,10 @@ public class CompanyResponse {
     private Boolean active;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // Bank & Payment Details
+    private String bankName;
+    private String accountNumber;
+    private String ifscCode;
+    private String upiId;
 }

@@ -16,5 +16,6 @@ export const ROUTES = {
   IMPORTS: "/imports",
   SALES: "/sales",
   STOCK: "/stock",
+  PARTIES: "/parties",
   ROOT: "/",
 };

@@ -19,14 +19,16 @@ export const companiesApi = createApi({
   tagTypes: ["Company"],
   endpoints: (builder) => ({
     getCompanies: builder.query({
-      query: ({ page = 0, size = 50, company = "", state = "", city = "" } = {}) => ({
+      query: ({ page = 0, size = 50, search = "", company = "", state = "", city = "", status = "" } = {}) => ({
         url: API_ENDPOINTS.companies,
         params: {
           page,
           size,
+          ...(search ? { search } : {}),
           ...(company ? { company } : {}),
           ...(state ? { state } : {}),
           ...(city ? { city } : {}),
+          ...(status ? { status } : {}),
         },
       }),
       transformResponse: normalizeCompanyPage,

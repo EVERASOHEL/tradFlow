@@ -82,6 +82,7 @@ export default function AccessLayout() {
   const isImports = location.pathname.startsWith(ROUTES.IMPORTS);
   const isSales = location.pathname.startsWith(ROUTES.SALES);
   const isStock = location.pathname.startsWith(ROUTES.STOCK);
+  const isParties = location.pathname.startsWith(ROUTES.PARTIES);
 
   let crumbSegment = "Settings";
   let crumbActive = "User & Access Management";
@@ -89,6 +90,9 @@ export default function AccessLayout() {
   if (isProducts) {
     crumbSegment = "Workspace";
     crumbActive = "Inventory & Products Catalog";
+  } else if (isParties) {
+    crumbSegment = "Workspace";
+    crumbActive = "Suppliers & Factories";
   } else if (isPurchases) {
     crumbSegment = "Workspace";
     crumbActive = "Purchases & Vendor Invoices";
@@ -207,6 +211,19 @@ export default function AccessLayout() {
                 </svg>
               </span>
               <span>China Imports (LCL)</span>
+            </NavLink>
+            <NavLink
+              className={({ isActive }) =>
+                `access-side-link${isActive ? " access-side-link--active" : ""}`
+              }
+              to={ROUTES.PARTIES}
+            >
+              <span className="side-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 21h18M3 7v14M21 7v14M6 11h4M6 15h4M14 11h4M14 15h4M9 21V3l6 4v14" />
+                </svg>
+              </span>
+              <span>Suppliers &amp; Factories</span>
             </NavLink>
           </div>
 

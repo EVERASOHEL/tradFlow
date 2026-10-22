@@ -4,6 +4,7 @@ import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
 import Loader from "../../../components/common/Loader/Loader";
 import { useActiveCompany } from "../../../hooks/useActiveCompany";
+import { useAuth } from "../../../hooks/useAuth";
 import { ROUTES } from "../../../constants/route.constants";
 import {
   useGetPurchasesQuery,
@@ -15,12 +16,18 @@ import {
 } from "../purchasesApi";
 import { useGetProductsQuery } from "../../products/productsApi";
 import PurchaseDialog from "../components/PurchaseDialog";
+import PartyDialog from "../../parties/components/PartyDialog";
 import "../purchases.css";
 
 export default function PurchasesPage() {
   const { activeCompany } = useActiveCompany();
+  const { user } = useAuth();
+  const isAdmin = Array.isArray(user?.roles)
+    ? user.roles.some((r) => String(r?.code || r?.name || r).toUpperCase().includes("ADMIN"))
+    : false;
+
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState("");
   const [supplierFilter, setSupplierFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -32,6 +39,7 @@ export default function PurchasesPage() {
   const [initialSupplierId, setInitialSupplierId] = useState(null);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [supplierModalOpen, setSupplierModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null); // for viewing line items
 
   // Data queries
@@ -78,6 +86,33 @@ export default function PurchasesPage() {
   const purchases = data?.records || [];
   const totalCount = data?.totalCount || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const startIndex = totalCount > 0 ? (page - 1) * pageSize + 1 : 0;
+  const endIndex = Math.min(page * pageSize, totalCount);
+
+  const renderPageButtons = () => {
+    const pageButtons = [];
+    const maxButtons = 5;
+    let startPage = Math.max(1, page - 2);
+    let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+
+    if (endPage - startPage < maxButtons - 1) {
+      startPage = Math.max(1, endPage - maxButtons + 1);
+    }
+
+    for (let pNum = startPage; pNum <= endPage; pNum++) {
+      pageButtons.push(
+        <button
+          key={pNum}
+          type="button"
+          className={`btn-pagination-page ${page === pNum ? "btn-pagination-page--active" : ""}`}
+          onClick={() => setPage(pNum)}
+        >
+          {pNum}
+        </button>
+      );
+    }
+    return pageButtons;
+  };
 
   // Totals calculations
   const totalTaxable = purchases.reduce((sum, p) => sum + Number(p.taxableAmount || 0), 0);
@@ -240,6 +275,37 @@ export default function PurchasesPage() {
             <span>Supplier-wise Purchase History &amp; Balances</span>
             <span className="tab-count">{supplierSummaries.length}</span>
           </button>
+        </div>
+
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+          <Link
+            to={ROUTES.PARTIES}
+            style={{
+              fontSize: "0.75rem",
+              fontWeight: 600,
+              color: "#2563eb",
+              textDecoration: "none",
+              padding: "0.35rem 0.65rem",
+              background: "#eff6ff",
+              borderRadius: "0.375rem",
+              border: "1px solid #bfdbfe",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.35rem",
+            }}
+          >
+            <span>🇨🇳 Global Suppliers Directory</span>
+            <span>→</span>
+          </Link>
+          {isAdmin && (
+            <Button
+              variant="secondary"
+              onClick={() => setSupplierModalOpen(true)}
+              style={{ fontSize: "0.75rem", padding: "0.35rem 0.65rem" }}
+            >
+              + Add Supplier
+            </Button>
+          )}
         </div>
       </div>
 
@@ -464,7 +530,7 @@ export default function PurchasesPage() {
               setPage(1);
             }}
           >
-            <option value="">All Types (GST &amp; Non-GST)</option>
+            <option value="">All Types</option>
             <option value="GST">GST Invoice</option>
             <option value="NON_GST">NON-GST Bill</option>
           </select>
@@ -537,23 +603,23 @@ export default function PurchasesPage() {
 
                 return (
                   <tr key={p.id}>
-                    <td>
-                      <strong style={{ color: "#0f172a", fontFamily: "monospace", fontSize: "12px" }}>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <strong style={{ color: "#0f172a", fontFamily: "monospace", fontSize: "11.5px" }}>
                         {p.purchaseNumber}
                       </strong>
                       {p.supplierInvoiceNumber && (
-                        <div style={{ fontSize: "10px", color: "#64748b" }}>
-                          Bill: {p.supplierInvoiceNumber}
-                        </div>
+                        <span style={{ fontSize: "10px", color: "#64748b", marginLeft: "4px" }} title="Supplier Bill Number">
+                          ({p.supplierInvoiceNumber})
+                        </span>
                       )}
                     </td>
                     <td style={{ whiteSpace: "nowrap", fontSize: "11px", color: "#475569" }}>
                       {p.purchaseDate}
                     </td>
-                    <td>
-                      <div style={{ fontWeight: 600, color: "#1e293b", fontSize: "12px" }}>
+                    <td style={{ maxWidth: "180px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={p.supplierName || ""}>
+                      <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "11.5px" }}>
                         {p.supplierName || "—"}
-                      </div>
+                      </span>
                       {p.supplierCountry && p.supplierCountry !== "India" && (
                         <span
                           style={{
@@ -562,71 +628,94 @@ export default function PurchasesPage() {
                             color: "#b45309",
                             background: "#fffbeb",
                             border: "1px solid #fde68a",
-                            padding: "1px 5px",
+                            padding: "0 4px",
                             borderRadius: "3px",
+                            marginLeft: "4px",
                             display: "inline-block",
-                            marginTop: "2px",
                           }}
                         >
                           🌐 {p.supplierCountry}
                         </span>
                       )}
                     </td>
-                    {/* Purchased Products / Items Cell */}
-                    <td>
+                    {/* Purchased Products / Items Cell - Compact single row with popover/tooltip */}
+                    <td style={{ maxWidth: "260px" }}>
                       {p.items && p.items.length > 0 ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                          {p.items.map((item, idx) => (
-                            <div
-                              key={item.id || idx}
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "6px",
-                                fontSize: "12px",
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: "10px",
-                                  fontWeight: 700,
-                                  background: "#eff6ff",
-                                  color: "#1d4ed8",
-                                  border: "1px solid #bfdbfe",
-                                  padding: "1px 6px",
-                                  borderRadius: "4px",
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {item.quantity} PCS
-                              </span>
-                              <span style={{ fontWeight: 600, color: "#1e293b" }}>
-                                {item.productName || item.productCode || "Product"}
-                              </span>
-                              {item.productCode && item.productName && (
-                                <small style={{ color: "#64748b", fontFamily: "monospace", fontSize: "10px" }}>
-                                  ({item.productCode})
-                                </small>
-                              )}
-                            </div>
-                          ))}
+                        <div
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            maxWidth: "100%",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                          title={p.items
+                            .map((it) => `${it.quantity || 0} PCS • ${it.productName || it.productCode || "Product"}`)
+                            .join("\n")}
+                        >
+                          <span
+                            style={{
+                              fontSize: "9.5px",
+                              fontWeight: 700,
+                              background: "#eff6ff",
+                              color: "#1d4ed8",
+                              border: "1px solid #bfdbfe",
+                              padding: "1px 5px",
+                              borderRadius: "3px",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {p.items[0].quantity} PCS
+                          </span>
+                          <span
+                            style={{
+                              fontWeight: 600,
+                              color: "#1e293b",
+                              fontSize: "11.5px",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {p.items[0].productName || p.items[0].productCode || "Product"}
+                          </span>
                           {p.items.length > 1 && (
-                            <small style={{ color: "#64748b", fontSize: "10px" }}>
-                              Total {p.items.reduce((acc, i) => acc + Number(i.quantity || 0), 0)} units ({p.items.length} items)
-                            </small>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedInvoice(p);
+                              }}
+                              style={{
+                                fontSize: "9.5px",
+                                fontWeight: 700,
+                                background: "#f1f5f9",
+                                color: "#475569",
+                                border: "1px solid #cbd5e1",
+                                padding: "1px 5px",
+                                borderRadius: "3px",
+                                cursor: "pointer",
+                                flexShrink: 0,
+                              }}
+                              title={`Click to view all ${p.items.length} items`}
+                            >
+                              +{p.items.length - 1} more
+                            </button>
                           )}
                         </div>
                       ) : (
-                        <span style={{ color: "#94a3b8", fontSize: "11px" }}>No items recorded</span>
+                        <span style={{ color: "#94a3b8", fontSize: "11px" }}>—</span>
                       )}
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       <span
                         style={{
-                          fontSize: "10px",
+                          fontSize: "9.5px",
                           fontWeight: 700,
-                          padding: "2px 6px",
-                          borderRadius: "4px",
+                          padding: "1px 5px",
+                          borderRadius: "3px",
                           background: p.transactionType === "GST" ? "#eff6ff" : "#f1f5f9",
                           color: p.transactionType === "GST" ? "#1d4ed8" : "#475569",
                           border: `1px solid ${p.transactionType === "GST" ? "#bfdbfe" : "#cbd5e1"}`,
@@ -635,53 +724,52 @@ export default function PurchasesPage() {
                         {p.transactionType || "GST"}
                       </span>
                     </td>
-                    <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: "12px" }}>
+                    <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: "11.5px", whiteSpace: "nowrap" }}>
                       {formatCurrency(p.taxableAmount)}
                     </td>
-                    <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: "11px", color: "#64748b" }}>
-                      <div>{formatCurrency(taxSum)}</div>
+                    <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: "11px", color: "#64748b", whiteSpace: "nowrap" }}>
+                      <span>{formatCurrency(taxSum)}</span>
                       {Number(p.igstAmount || 0) > 0 ? (
-                        <small style={{ fontSize: "9px", color: "#7c3aed" }}>IGST: {formatCurrency(p.igstAmount)}</small>
+                        <span style={{ fontSize: "9px", color: "#7c3aed", marginLeft: "4px" }}>(IGST)</span>
                       ) : (
-                        <small style={{ fontSize: "9px", color: "#475569" }}>
-                          C+S: {formatCurrency(Number(p.cgstAmount || 0) + Number(p.sgstAmount || 0))}
-                        </small>
+                        <span style={{ fontSize: "9px", color: "#475569", marginLeft: "4px" }}>(C+S)</span>
                       )}
                     </td>
-                    <td style={{ textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: "#0f172a" }}>
+                    <td style={{ textAlign: "right", fontFamily: "monospace", fontWeight: 700, color: "#0f172a", fontSize: "11.5px", whiteSpace: "nowrap" }}>
                       {formatCurrency(p.grandTotal)}
                     </td>
-                    <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: "11px" }}>
-                      <div style={{ color: due > 0 ? "#dc2626" : "#16a34a", fontWeight: due > 0 ? 600 : 400 }}>
+                    <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: "11px", whiteSpace: "nowrap" }}>
+                      <span style={{ color: due > 0 ? "#dc2626" : "#16a34a", fontWeight: due > 0 ? 600 : 400 }}>
                         {formatCurrency(due)}
-                      </div>
-                      <small
+                      </span>
+                      <span
                         style={{
                           fontSize: "9px",
                           fontWeight: 700,
                           textTransform: "uppercase",
                           color: isPaid ? "#16a34a" : isPartial ? "#d97706" : "#dc2626",
+                          marginLeft: "4px",
                         }}
                       >
-                        {isPaid ? "Paid" : isPartial ? "Partial" : "Unpaid"}
-                      </small>
+                        ({isPaid ? "Paid" : isPartial ? "Part" : "Due"})
+                      </span>
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       {p.importNumber ? (
                         <Link
                           to={ROUTES.IMPORTS}
                           style={{
-                            fontSize: "10px",
+                            fontSize: "9.5px",
                             fontWeight: 600,
                             color: "#d97706",
                             background: "#fffbeb",
                             border: "1px solid #fde68a",
-                            padding: "2px 6px",
-                            borderRadius: "4px",
+                            padding: "1px 5px",
+                            borderRadius: "3px",
                             textDecoration: "none",
                             display: "inline-flex",
                             alignItems: "center",
-                            gap: 3,
+                            gap: 2,
                           }}
                         >
                           🚢 {p.importNumber}
@@ -690,13 +778,13 @@ export default function PurchasesPage() {
                         <span style={{ color: "#94a3b8", fontSize: "11px" }}>—</span>
                       )}
                     </td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       <span
                         style={{
-                          fontSize: "10px",
+                          fontSize: "9.5px",
                           fontWeight: 700,
-                          padding: "2px 6px",
-                          borderRadius: "4px",
+                          padding: "1px 5px",
+                          borderRadius: "3px",
                           background: p.status === "CONFIRMED" ? "#f0fdf4" : "#fef2f2",
                           color: p.status === "CONFIRMED" ? "#16a34a" : "#dc2626",
                           border: `1px solid ${p.status === "CONFIRMED" ? "#bbf7d0" : "#fecaca"}`,
@@ -705,8 +793,8 @@ export default function PurchasesPage() {
                         {p.status || "CONFIRMED"}
                       </span>
                     </td>
-                    <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "inline-flex", gap: "4px" }}>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      <div style={{ display: "inline-flex", gap: "3px" }}>
                         <button
                           type="button"
                           className="table-action-btn"
@@ -735,25 +823,69 @@ export default function PurchasesPage() {
 
       {/* Pagination Footer */}
       <div className="product-pagination">
-        <span className="pagination-info">
-          Page {page} of {totalPages} ({totalCount} total purchases)
-        </span>
+        <div className="pagination-left">
+          <span className="pagination-entries-info">
+            Showing <strong style={{ color: "#0f172a" }}>{startIndex}</strong> to{" "}
+            <strong style={{ color: "#0f172a" }}>{endIndex}</strong> of{" "}
+            <strong style={{ color: "#0f172a" }}>{totalCount}</strong> purchases
+          </span>
+          <div className="pagination-pagesize-wrap">
+            <span className="pagesize-label">Rows per page:</span>
+            <select
+              className="pagination-pagesize-select"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
+          </div>
+        </div>
+
         <div className="pagination-controls">
           <button
             type="button"
-            className="btn btn--secondary btn--xs"
+            className="btn-pagination-nav"
             disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(p - 1, 1))}
+            onClick={() => setPage(1)}
+            title="First Page"
           >
-            Previous
+            «
           </button>
           <button
             type="button"
-            className="btn btn--secondary btn--xs"
+            className="btn-pagination-nav"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(p - 1, 1))}
+            title="Previous Page"
+          >
+            ‹
+          </button>
+
+          {renderPageButtons()}
+
+          <button
+            type="button"
+            className="btn-pagination-nav"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+            title="Next Page"
           >
-            Next
+            ›
+          </button>
+          <button
+            type="button"
+            className="btn-pagination-nav"
+            disabled={page >= totalPages}
+            onClick={() => setPage(totalPages)}
+            title="Last Page"
+          >
+            »
           </button>
         </div>
       </div>
@@ -777,6 +909,16 @@ export default function PurchasesPage() {
           onSave={handleSavePurchase}
         />
       )}
+
+      {/* Admin Add Supplier Party Dialog */}
+      <PartyDialog
+        open={supplierModalOpen}
+        defaultType="SUPPLIER"
+        onClose={() => setSupplierModalOpen(false)}
+        onSuccess={() => {
+          refetchSummaries();
+        }}
+      />
 
       {/* View Invoice Detail Modal */}
       {selectedInvoice && (

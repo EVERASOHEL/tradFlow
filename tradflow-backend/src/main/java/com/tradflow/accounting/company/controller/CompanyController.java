@@ -45,12 +45,14 @@ public class CompanyController {
 
     @GetMapping
     public ResponseEntity<ResultJson<List<CompanyResponse>>> getAll(
+            @RequestParam(required = false) String search,
             @RequestParam(required = false) String company,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return CommonResponse.getData(companyService.getPage(company, state, city, page, size));
+        return CommonResponse.getData(companyService.getPage(search, company, state, city, status, page, size));
     }
 
     @PutMapping("/{id}")

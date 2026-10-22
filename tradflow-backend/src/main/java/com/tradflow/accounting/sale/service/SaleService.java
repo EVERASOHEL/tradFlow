@@ -101,7 +101,27 @@ public class SaleService {
         }
 
         Party customer = partyRepository.findById(request.getCustomerId())
-                .orElseThrow(() -> new ResourceNotFoundException("Customer party not found: " + request.getCustomerId()));
+                .orElseGet(() -> {
+                    Company comp = companyRepository.findById(request.getCustomerId()).orElse(null);
+                    if (comp != null) {
+                        return partyRepository.findAll().stream()
+                                .filter(p -> "CUSTOMER".equalsIgnoreCase(p.getPartyType()) && comp.getCompanyName().equalsIgnoreCase(p.getPartyName()))
+                                .findFirst()
+                                .orElseGet(() -> partyRepository.save(Party.builder()
+                                        .company(comp)
+                                        .partyType("CUSTOMER")
+                                        .partyName(comp.getCompanyName())
+                                        .gstin(comp.getGstin())
+                                        .address(comp.getAddressLine1())
+                                        .email(comp.getEmail())
+                                        .phone(comp.getPhone())
+                                        .country(comp.getCountry() != null ? comp.getCountry() : "India")
+                                        .currencyCode(comp.getCurrencyCode() != null ? comp.getCurrencyCode() : "INR")
+                                        .active(true)
+                                        .build()));
+                    }
+                    throw new ResourceNotFoundException("Customer party not found: " + request.getCustomerId());
+                });
 
         boolean isGst = "GST".equalsIgnoreCase(request.getTransactionType());
 

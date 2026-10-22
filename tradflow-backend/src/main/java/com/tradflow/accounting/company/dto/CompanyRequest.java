@@ -39,4 +39,10 @@ public class CompanyRequest {
     private String currencyCode;
     private LocalDate financialYearStart;
     private Boolean active;
+
+    // Bank & Payment Details (printed on sales invoices)
+    private String bankName;
+    private String accountNumber;
+    private String ifscCode;
+    private String upiId;
 }

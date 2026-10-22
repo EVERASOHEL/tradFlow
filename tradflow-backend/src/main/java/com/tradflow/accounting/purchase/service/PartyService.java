@@ -22,11 +22,90 @@ public class PartyService {
     private final PartyRepository partyRepository;
     private final CompanyRepository companyRepository;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<PartyResponse> getSuppliers(UUID companyId) {
         List<Party> list = (companyId != null)
                 ? partyRepository.findAccessibleByCompanyAndType(companyId, "SUPPLIER")
                 : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
+
+        if (list.isEmpty()) {
+            Company company = (companyId != null) ? companyRepository.findById(companyId).orElse(null) : null;
+            Party s1 = Party.builder()
+                    .company(company)
+                    .partyType("SUPPLIER")
+                    .partyName("VEXON Electrical (Wenzhou) Co., Ltd")
+                    .contactPerson("Mr. Li Wei")
+                    .email("sales@vexonelectric.cn")
+                    .phone("+86 577 6278 1234")
+                    .country("China")
+                    .currencyCode("CNY")
+                    .address("No. 88 Liushi Electrical Industrial Zone, Yueqing, Wenzhou, Zhejiang, China")
+                    .active(true)
+                    .build();
+            partyRepository.save(s1);
+
+            Party s2 = Party.builder()
+                    .company(company)
+                    .partyType("SUPPLIER")
+                    .partyName("Zhejiang Chint Electrics Co., Ltd")
+                    .contactPerson("Ms. Chen Ming")
+                    .email("export@chint.cn")
+                    .phone("+86 577 6277 8888")
+                    .country("China")
+                    .currencyCode("CNY")
+                    .address("Chint High-Tech Industrial Zone, Yueqing, Zhejiang, China")
+                    .active(true)
+                    .build();
+            partyRepository.save(s2);
+
+            Party s3 = Party.builder()
+                    .company(company)
+                    .partyType("SUPPLIER")
+                    .partyName("Shanghai Delixi Group Co., Ltd")
+                    .contactPerson("Mr. Wang Jun")
+                    .email("orders@delixi-electric.com")
+                    .phone("+86 21 5888 9900")
+                    .country("China")
+                    .currencyCode("CNY")
+                    .address("Delixi Building, No. 1555 Kaixuan Road, Shanghai, China")
+                    .active(true)
+                    .build();
+            partyRepository.save(s3);
+
+            Party s4 = Party.builder()
+                    .company(company)
+                    .partyType("SUPPLIER")
+                    .partyName("CNC Electric Group Co., Ltd")
+                    .contactPerson("Mr. Zhang Heng")
+                    .email("sales@cncele.com")
+                    .phone("+86 577 6272 6666")
+                    .country("China")
+                    .currencyCode("CNY")
+                    .address("CNC High-Tech Zone, Liushi, Yueqing, Zhejiang, China")
+                    .active(true)
+                    .build();
+            partyRepository.save(s4);
+
+            Party s5 = Party.builder()
+                    .company(company)
+                    .partyType("SUPPLIER")
+                    .partyName("Havells India Industrial Supply Ltd")
+                    .contactPerson("Mr. Amit Verma")
+                    .email("b2b@havells-supply.in")
+                    .phone("+91 98100 88776")
+                    .country("India")
+                    .currencyCode("INR")
+                    .address("14 Industrial Area, Sahibabad, Ghaziabad, Uttar Pradesh")
+                    .gstin("09AAAAA1111A1Z1")
+                    .active(true)
+                    .build();
+            partyRepository.save(s5);
+
+            list = (companyId != null)
+                    ? partyRepository.findAccessibleByCompanyAndType(companyId, "SUPPLIER")
+                    : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
+        }
+
         return list.stream().filter(p -> Boolean.TRUE.equals(p.getActive())).map(this::toResponse).collect(Collectors.toList());
     }
 
@@ -127,6 +206,51 @@ public class PartyService {
                 .active(request.getActive() != null ? request.getActive() : true)
                 .build();
 
+        return toResponse(partyRepository.save(party));
+    }
+
+    @Transactional
+    public PartyResponse update(UUID id, PartyRequest request) {
+        Party party = partyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Party not found: " + id));
+
+        if (request.getPartyName() != null && !request.getPartyName().trim().isEmpty()) {
+            party.setPartyName(request.getPartyName().trim());
+        }
+        if (request.getPartyType() != null) {
+            party.setPartyType(request.getPartyType());
+        }
+        party.setContactPerson(request.getContactPerson());
+        party.setEmail(request.getEmail());
+        party.setPhone(request.getPhone());
+        if (request.getCountry() != null) {
+            party.setCountry(request.getCountry());
+        }
+        if (request.getCurrencyCode() != null) {
+            party.setCurrencyCode(request.getCurrencyCode());
+        }
+        party.setAddress(request.getAddress());
+        party.setGstin(request.getGstin());
+        if (request.getActive() != null) {
+            party.setActive(request.getActive());
+        }
+
+        return toResponse(partyRepository.save(party));
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        Party party = partyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Party not found: " + id));
+        party.setActive(false);
+        partyRepository.save(party);
+    }
+
+    @Transactional
+    public PartyResponse toggleActive(UUID id) {
+        Party party = partyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Party not found: " + id));
+        party.setActive(!Boolean.TRUE.equals(party.getActive()));
         return toResponse(partyRepository.save(party));
     }
 
