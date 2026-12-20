@@ -12,7 +12,7 @@ import java.util.UUID;
 @Repository
 public interface ProductSubcategoryRepository extends JpaRepository<ProductSubcategory, UUID> {
 
-    @Query("SELECT s FROM ProductSubcategory s WHERE s.category.id = :categoryId AND (s.company.id = :companyId OR s.company IS NULL) AND s.active = true ORDER BY s.name ASC")
+    @Query("SELECT s FROM ProductSubcategory s WHERE s.category.id = :categoryId AND s.company.id = :companyId AND s.active = true ORDER BY s.name ASC")
     List<ProductSubcategory> findByCategoryIdAndAccessibleCompany(@Param("categoryId") UUID categoryId, @Param("companyId") UUID companyId);
 
     List<ProductSubcategory> findByCategoryIdAndActiveTrueOrderByNameAsc(UUID categoryId);

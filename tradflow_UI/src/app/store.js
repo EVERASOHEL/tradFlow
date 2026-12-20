@@ -9,6 +9,10 @@ import { productsApi } from "../features/products/productsApi";
 import { purchasesApi } from "../features/purchases/purchasesApi";
 import { salesApi } from "../features/sales/salesApi";
 import { stockApi } from "../features/stock/stockApi";
+import { financeApi } from "../features/finance/financeApi";
+import { dashboardApi } from "../features/dashboard/dashboardApi";
+import { reportsApi } from "../features/reports/reportsApi";
+import { settingsApi } from "../features/settings/settingsApi";
 
 export const store = configureStore({
   reducer: {
@@ -22,6 +26,10 @@ export const store = configureStore({
     [purchasesApi.reducerPath]: purchasesApi.reducer,
     [salesApi.reducerPath]: salesApi.reducer,
     [stockApi.reducerPath]: stockApi.reducer,
+    [financeApi.reducerPath]: financeApi.reducer,
+    [dashboardApi.reducerPath]: dashboardApi.reducer,
+    [reportsApi.reducerPath]: reportsApi.reducer,
+    [settingsApi.reducerPath]: settingsApi.reducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(
@@ -32,6 +40,10 @@ export const store = configureStore({
       productsApi.middleware,
       purchasesApi.middleware,
       salesApi.middleware,
-      stockApi.middleware
+      stockApi.middleware,
+      financeApi.middleware,
+      dashboardApi.middleware,
+      reportsApi.middleware,
+      settingsApi.middleware
     ),
 });

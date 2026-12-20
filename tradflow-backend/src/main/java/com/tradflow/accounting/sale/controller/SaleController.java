@@ -3,7 +3,16 @@ package com.tradflow.accounting.sale.controller;
 import com.tradflow.accounting.common.response.CommonResponse;
 import com.tradflow.accounting.common.response.ResultJson;
 import com.tradflow.accounting.sale.dto.SaleDtos.*;
+import com.tradflow.accounting.sale.entity.Sale;
+import com.tradflow.accounting.sale.repository.SaleRepository;
+import com.tradflow.accounting.sale.service.SaleEmailService;
+import com.tradflow.accounting.sale.service.SaleInvoicePdfGenerator;
 import com.tradflow.accounting.sale.service.SaleService;
+import com.tradflow.accounting.common.exception.ResourceNotFoundException;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.transaction.annotation.Transactional;
 import com.tradflow.accounting.security.context.SecurityUser;
 import com.tradflow.accounting.user.entity.User;
 import com.tradflow.accounting.user.repository.UserRepository;
@@ -29,6 +38,9 @@ import java.util.UUID;
 public class SaleController {
 
     private final SaleService saleService;
+    private final SaleEmailService saleEmailService;
+    private final SaleInvoicePdfGenerator saleInvoicePdfGenerator;
+    private final SaleRepository saleRepository;
     private final UserRepository userRepository;
 
     @GetMapping
@@ -40,9 +52,10 @@ public class SaleController {
             @RequestParam(required = false) String transactionType,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String search,
+            @RequestParam(required = false) Boolean isTemporary,
             @PageableDefault(size = 20) Pageable pageable
     ) {
-        Page<SaleResponse> page = saleService.getPage(companyId, customerId, transactionType, status, search, pageable);
+        Page<SaleResponse> page = saleService.getPage(companyId, customerId, transactionType, status, search, isTemporary, pageable);
         return CommonResponse.getData(page, "Sales invoices retrieved successfully");
     }
 
@@ -66,6 +79,19 @@ public class SaleController {
         return CommonResponse.created(response, "Sale invoice recorded successfully and stock updated");
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('SALE_UPDATE') or hasAuthority('SALE_CREATE') or hasRole('ADMIN')")
+    @Operation(summary = "Update sales invoice and auto-adjust stock")
+    public ResponseEntity<ResultJson<SaleResponse>> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody SaleRequest request,
+            Authentication authentication
+    ) {
+        User user = resolveUser(authentication);
+        SaleResponse response = saleService.update(id, request, user);
+        return CommonResponse.getData(response, "Sale invoice updated successfully and stock adjusted");
+    }
+
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAuthority('SALE_DELETE') or hasRole('ADMIN')")
     @Operation(summary = "Cancel sales invoice and restore stock")
@@ -76,6 +102,32 @@ public class SaleController {
         User user = resolveUser(authentication);
         SaleResponse response = saleService.cancel(id, user);
         return CommonResponse.getData(response, "Sale invoice cancelled and stock restored");
+    }
+
+    @PostMapping("/{id}/send-email")
+    @PreAuthorize("hasAuthority('SALE_VIEW') or hasAuthority('SALE_CREATE') or hasRole('ADMIN')")
+    @Operation(summary = "Send sales tax invoice email with A4 PDF attachment")
+    public ResponseEntity<ResultJson<SendSaleEmailResponse>> sendEmail(
+            @PathVariable UUID id,
+            @Valid @RequestBody SendSaleEmailRequest request
+    ) {
+        SendSaleEmailResponse response = saleEmailService.sendInvoiceEmail(id, request);
+        return CommonResponse.getData(response, "Invoice email sent successfully to " + response.getToEmail());
+    }
+
+    @GetMapping("/{id}/pdf")
+    @Transactional(readOnly = true)
+    @PreAuthorize("hasAuthority('SALE_VIEW') or hasRole('ADMIN')")
+    @Operation(summary = "Download A4 Tax Invoice PDF for a sale")
+    public ResponseEntity<byte[]> downloadPdf(@PathVariable UUID id) {
+        Sale sale = saleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Sale invoice not found: " + id));
+        byte[] pdfBytes = saleInvoicePdfGenerator.generate(sale);
+        String filename = SaleEmailService.buildPdfFilename(sale.getInvoiceNumber());
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.attachment().filename(filename).build());
+        return ResponseEntity.ok().headers(headers).body(pdfBytes);
     }
 
     private User resolveUser(Authentication authentication) {

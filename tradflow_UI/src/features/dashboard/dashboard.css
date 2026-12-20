@@ -1,0 +1,965 @@
+/* =========================================================
+   POWER BI INSPIRED EXECUTIVE DASHBOARD THEME
+   ========================================================= */
+.pbi-page {
+  background: #edf2f7;
+  margin: -14px;
+  padding: 0 0 1.5rem 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  color: #0f172a;
+}
+
+/* 1. Curved Deep Navy Power BI Header Strip */
+.pbi-header-band {
+  background: linear-gradient(105deg, #0d2a66 0%, #164193 52%, #1d4ed8 100%);
+  color: #ffffff;
+  padding: 0.85rem 1.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+  box-shadow: 0 6px 20px -6px rgba(13, 42, 102, 0.45);
+}
+
+.pbi-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.pbi-brand-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #164193;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 1rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  flex-shrink: 0;
+}
+
+.pbi-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.pbi-header-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+}
+
+.pbi-header-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #bfdbfe;
+  letter-spacing: 0.02em;
+}
+
+.pbi-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pbi-btn-ghost {
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.92);
+  color: #3b0764;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.44rem 0.85rem;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.pbi-btn-ghost:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.pbi-btn-primary {
+  text-decoration: none;
+  background: linear-gradient(135deg, #6d28d9, #4f46e5);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.44rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.pbi-btn-primary:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.pbi-btn-refresh {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.42rem 0.8rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pbi-btn-refresh:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* Inner Padding Container */
+.pbi-body {
+  padding: 0 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+/* 2. Power BI Slicer Filter Ribbon */
+.pbi-slicers-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.pbi-slicer {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.38rem 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  min-width: 195px;
+}
+
+.pbi-slicer-icon {
+  font-size: 0.85rem;
+  color: #475569;
+}
+
+.pbi-slicer-select {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1e293b;
+  width: 100%;
+  cursor: pointer;
+}
+
+.pbi-slicer-reset {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #dc2626;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.4rem 0.75rem;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.pbi-slicer-reset:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.pbi-slicer-stats {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.pbi-stat-chip {
+  background: #ffffff;
+  border: 1px solid #dce3ec;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+}
+
+/* 3. Four Solid Gradient Power BI Hero KPI Tiles */
+.pbi-hero-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.pbi-kpi-tile {
+  border-radius: 12px;
+  padding: 0.95rem 1.15rem 0.82rem;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 98px;
+  box-shadow: 0 8px 18px -8px rgba(15, 23, 42, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pbi-kpi-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px -8px rgba(15, 23, 42, 0.42);
+}
+
+.pbi-kpi-tile--blue {
+  background: linear-gradient(135deg, #1d4ed8 0%, #0d47a1 100%);
+}
+.pbi-kpi-tile--cyan {
+  background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+}
+.pbi-kpi-tile--emerald {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+}
+.pbi-kpi-tile--purple {
+  background: linear-gradient(135deg, #7e22ce 0%, #a855f7 100%);
+}
+
+.pbi-kpi-tile__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.pbi-kpi-tile__val {
+  font-size: 1.65rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin: 0.25rem 0;
+}
+
+.pbi-kpi-tile__foot {
+  text-align: right;
+  font-size: 0.71rem;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 4. Secondary Spotlight Strip: Best Month, Top Buyer, Top Product, Stock/GST */
+.pbi-spot-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.pbi-spot-card {
+  background: #ffffff;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  padding: 0.75rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-top: 3px solid #2563eb;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.pbi-spot-card--gold { border-top-color: #f59e0b; }
+.pbi-spot-card--emerald { border-top-color: #10b981; }
+.pbi-spot-card--indigo { border-top-color: #6366f1; }
+.pbi-spot-card--cyan { border-top-color: #06b6d4; }
+
+.pbi-spot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.pbi-spot-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.pbi-spot-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.pbi-spot-tag--gold { background: #fef3c7; color: #b45309; }
+.pbi-spot-tag--emerald { background: #dcfce7; color: #15803d; }
+.pbi-spot-tag--indigo { background: #e0e7ff; color: #4338ca; }
+.pbi-spot-tag--rose { background: #fee2e2; color: #b91c1c; }
+
+.pbi-spot-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pbi-spot-amt {
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.pbi-spot-meta {
+  font-size: 0.71rem;
+  color: #64748b;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+/* 5. Power BI Card Panels & Grids */
+.pbi-grid-main {
+  display: grid;
+  grid-template-columns: 1.65fr 1fr;
+  gap: 0.9rem;
+  align-items: stretch;
+}
+
+.pbi-grid-split {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 0.9rem;
+  align-items: stretch;
+}
+
+.pbi-grid-half {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  align-items: stretch;
+}
+
+.pbi-card {
+  background: #ffffff;
+  border: 1px solid #dbe2ea;
+  border-radius: 12px;
+  padding: 0.95rem 1.15rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.pbi-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.pbi-card__title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pbi-card__title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.pbi-card__unit {
+  font-size: 0.74rem;
+  font-style: italic;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.pbi-card__link {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.pbi-card__link:hover {
+  text-decoration: underline;
+}
+
+/* Segmented Switch */
+.pbi-seg {
+  display: inline-flex;
+  background: #f1f5f9;
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.pbi-seg-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.pbi-seg-btn.is-active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+
+/* Column Chart Styles */
+.pbi-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pbi-chart-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pbi-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.pbi-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.pbi-legend-item--peak {
+  color: #b45309;
+}
+
+.pbi-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.pbi-dot--sales { background: #14b8a6; }
+.pbi-dot--purchase { background: #0284c7; }
+
+.pbi-line-swatch {
+  width: 14px;
+  height: 2px;
+  background: #f59e0b;
+  display: inline-block;
+}
+
+.pbi-svg-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pbi-svg-chart {
+  width: 100%;
+  min-width: 500px;
+  height: auto;
+  display: block;
+}
+
+.pbi-chart-footer {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 0.38rem 0.7rem;
+  font-size: 0.75rem;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+}
+
+.pbi-hover-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.pbi-peak-pill {
+  margin-left: 0.35rem;
+  font-size: 0.65rem;
+  background: #fef3c7;
+  color: #b45309;
+  padding: 0.1rem 0.42rem;
+  border-radius: 999px;
+}
+
+.pbi-hover-hint {
+  color: #64748b;
+}
+
+/* Horizontal Power BI Bar Chart */
+.pbi-hbar-root {
+  width: 100%;
+  padding-top: 0.15rem;
+}
+
+.pbi-hbar-plot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pbi-hbar-grid-overlay {
+  position: absolute;
+  inset: 0 0 22px 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.pbi-hbar-label-spacer {
+  width: 155px;
+  flex-shrink: 0;
+}
+
+.pbi-hbar-grid-area {
+  position: relative;
+  flex: 1;
+}
+
+.pbi-hbar-vline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #e2e8f0;
+}
+
+.pbi-hbar-rows {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+}
+
+.pbi-hbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 28px;
+}
+
+.pbi-hbar-y-label {
+  width: 145px;
+  flex-shrink: 0;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.pbi-hbar-name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #1e293b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pbi-hbar-sub {
+  font-size: 0.64rem;
+  color: #64748b;
+}
+
+.pbi-hbar-track {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 24px;
+}
+
+.pbi-hbar-fill {
+  height: 100%;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 7px;
+  transition: width 0.35s ease;
+  box-sizing: border-box;
+}
+
+.pbi-hbar-fill--cyan {
+  background: linear-gradient(90deg, #67e8f9, #22d3ee);
+}
+
+.pbi-hbar-fill--emerald {
+  background: linear-gradient(90deg, #6ee7b7, #10b981);
+}
+
+.pbi-hbar-fill--indigo {
+  background: linear-gradient(90deg, #93c5fd, #3b82f6);
+}
+
+.pbi-hbar-val-in {
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pbi-hbar-val-out {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pbi-hbar-xaxis {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  margin-top: 2px;
+}
+
+.pbi-hbar-ticks {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+
+.pbi-hbar-tick {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+/* Donut Chart (Power BI Coral & Multi Style) */
+.pbi-donut-layout {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.25rem 0;
+}
+
+.pbi-donut-svg-wrap {
+  position: relative;
+  width: 210px;
+  height: 210px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pbi-donut-center {
+  position: absolute;
+  width: 82px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.pbi-donut-center small {
+  font-size: 0.66rem;
+  color: #64748b;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pbi-donut-center strong {
+  font-size: 0.85rem;
+  color: #0f172a;
+}
+
+.pbi-donut-legend {
+  flex: 1;
+  min-width: 155px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.pbi-donut-leg-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.pbi-donut-leg-item.is-hovered {
+  background: #f1f5f9;
+}
+
+.pbi-donut-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pbi-donut-leg-label {
+  flex: 1;
+  color: #334155;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pbi-donut-leg-pct {
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+/* GST & Treasury Cards */
+.pbi-gst-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.pbi-gst-panel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.6rem 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.pbi-gst-line {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: #334155;
+}
+
+.pbi-gst-net {
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.pbi-gst-net--pay {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+}
+
+.pbi-gst-net--credit {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+}
+
+/* Power BI Heat-Shaded AR Aging & Unpaid Transactions Tables */
+.pbi-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pbi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.pbi-table th {
+  text-align: left;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #0f172a;
+  border-bottom: 1.5px solid #cbd5e1;
+  background: #f8fafc;
+  white-space: nowrap;
+}
+
+.pbi-table th.num,
+.pbi-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pbi-table td {
+  padding: 0.44rem 0.55rem;
+  border-bottom: 1px solid #eef2f6;
+  color: #1e293b;
+  white-space: nowrap;
+}
+
+.pbi-table tbody tr:nth-child(even) {
+  background: #fafcff;
+}
+
+.pbi-cell-party {
+  max-width: 155px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+/* Heatmap Cell Tints matching Power BI Reference */
+.pbi-heat-c0 { background: #dbeafe !important; font-weight: 700; color: #1e3a8a !important; }
+.pbi-heat-c30 { background: #dcfce7 !important; font-weight: 700; color: #14532d !important; }
+.pbi-heat-c60 { background: #fef3c7 !important; font-weight: 700; color: #78350f !important; }
+.pbi-heat-c90 { background: #e2e8f0 !important; font-weight: 700; color: #0f172a !important; }
+.pbi-heat-due-high { background: #fecaca !important; font-weight: 800; color: #7f1d1d !important; }
+.pbi-heat-due-mid { background: #fed7aa !important; font-weight: 700; color: #7c2d12 !important; }
+.pbi-heat-due-low { background: #ffedd5 !important; font-weight: 700; color: #7c2d12 !important; }
+
+/* Compact Lists for Accounts, Imports, Low Stock & Activity */
+.pbi-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.pbi-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.46rem 0.65rem;
+  border-radius: 7px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.76rem;
+}
+
+.pbi-mini-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.pbi-mini-info strong {
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pbi-mini-info small {
+  color: #64748b;
+  font-size: 0.69rem;
+}
+
+.pbi-pill {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 0.14rem 0.46rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.pbi-pill--emerald { background: #dcfce7; color: #15803d; }
+.pbi-pill--rose { background: #fee2e2; color: #b91c1c; }
+.pbi-pill--amber { background: #fef3c7; color: #b45309; }
+.pbi-pill--blue { background: #dbeafe; color: #1d4ed8; }
+.pbi-pill--violet { background: #ede9fe; color: #6d28d9; }
+
+.pbi-empty-state {
+  padding: 1.4rem 1rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.8rem;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+}
+
+.text-emerald { color: #059669; }
+.text-blue { color: #1d4ed8; }
+.text-rose { color: #dc2626; }
+.text-amber { color: #d97706; }
+
+@media (max-width: 1200px) {
+  .pbi-hero-kpis,
+  .pbi-spot-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pbi-grid-main,
+  .pbi-grid-split,
+  .pbi-grid-half {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .pbi-hero-kpis,
+  .pbi-spot-strip {
+    grid-template-columns: 1fr;
+  }
+  .pbi-hbar-y-label {
+    width: 105px;
+  }
+  .pbi-hbar-label-spacer {
+    width: 115px;
+  }
+}
+

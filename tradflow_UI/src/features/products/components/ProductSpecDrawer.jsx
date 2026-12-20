@@ -74,8 +74,8 @@ export default function ProductSpecDrawer({ product, onClose, onEdit }) {
   };
 
   return (
-    <div className="spec-drawer-backdrop" onClick={onClose}>
-      <div className="spec-drawer" onClick={(e) => e.stopPropagation()}>
+    <div className="spec-drawer-backdrop">
+      <div className="spec-drawer">
         {/* Drawer Header */}
         <div className="spec-drawer__header">
           <div>

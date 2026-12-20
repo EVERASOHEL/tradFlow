@@ -1,7 +1,9 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
 import SaleProductAutocomplete from "./SaleProductAutocomplete";
+import SaleCustomerAutocomplete from "./SaleCustomerAutocomplete";
+import PartyDialog from "../../parties/components/PartyDialog";
 import "../sales.css";
 
 const GST_RATES = [0, 5, 12, 18, 28];
@@ -19,72 +21,74 @@ function CompanyHoverInfo({ company, label, badge = "🏢" }) {
         {company.companyCode && (
           <span className="company-hover-code">({company.companyCode})</span>
         )}
-        <span className="company-hover-info-badge">ℹ️ Details</span>
-      </span>
+        <span className="company-hover-badge-wrap">
+          <span className="company-hover-info-badge">ℹ️ Details</span>
 
-      {/* Popover Card on Hover */}
-      <div className="company-hover-popover">
-        <div className="popover-header">
-          <span className="popover-badge">{label || "Company Information"}</span>
-          <h4 className="popover-name">{company.companyName}</h4>
-          {company.companyCode && <span className="popover-code">Code: {company.companyCode}</span>}
-        </div>
-
-        <div className="popover-body">
-          <div className="popover-row">
-            <span className="popover-label">GSTIN:</span>
-            <span className="popover-val">
-              {company.gstin ? <strong>{company.gstin}</strong> : <em style={{ color: "#94a3b8" }}>Unregistered</em>}
-            </span>
-          </div>
-
-          {company.pan && (
-            <div className="popover-row">
-              <span className="popover-label">PAN:</span>
-              <span className="popover-val"><strong>{company.pan}</strong></span>
+          {/* Popover Card on Details Hover */}
+          <div className="company-hover-popover">
+            <div className="popover-header">
+              <span className="popover-badge">{label || "Company Information"}</span>
+              <h4 className="popover-name">{company.companyName}</h4>
+              {company.companyCode && <span className="popover-code">Code: {company.companyCode}</span>}
             </div>
-          )}
 
-          {(company.addressLine1 || company.city) && (
-            <div className="popover-row">
-              <span className="popover-label">Address:</span>
-              <span className="popover-val">
-                {[company.addressLine1, company.addressLine2, company.city, company.pincode].filter(Boolean).join(", ")}
-              </span>
-            </div>
-          )}
+            <div className="popover-body">
+              <div className="popover-row">
+                <span className="popover-label">GSTIN:</span>
+                <span className="popover-val">
+                  {company.gstin ? <strong>{company.gstin}</strong> : <em style={{ color: "#94a3b8" }}>Unregistered</em>}
+                </span>
+              </div>
 
-          {company.phone && (
-            <div className="popover-row">
-              <span className="popover-label">Phone:</span>
-              <span className="popover-val">📞 {company.phone}</span>
-            </div>
-          )}
-
-          {company.email && (
-            <div className="popover-row">
-              <span className="popover-label">Email:</span>
-              <span className="popover-val">✉ {company.email}</span>
-            </div>
-          )}
-
-          {(company.bankName || company.upiId) && (
-            <div className="popover-bank-section">
-              <div className="popover-bank-title">🏦 Bank &amp; Remittance</div>
-              {company.bankName && (
-                <div className="popover-bank-val">
-                  {company.bankName}
-                  {company.accountNumber && ` · A/C ${company.accountNumber}`}
-                  {company.ifscCode && ` · IFSC ${company.ifscCode}`}
+              {company.pan && (
+                <div className="popover-row">
+                  <span className="popover-label">PAN:</span>
+                  <span className="popover-val"><strong>{company.pan}</strong></span>
                 </div>
               )}
-              {company.upiId && (
-                <div className="popover-bank-val">📲 UPI: <strong>{company.upiId}</strong></div>
+
+              {(company.addressLine1 || company.city) && (
+                <div className="popover-row">
+                  <span className="popover-label">Address:</span>
+                  <span className="popover-val">
+                    {[company.addressLine1, company.addressLine2, company.city, company.pincode].filter(Boolean).join(", ")}
+                  </span>
+                </div>
+              )}
+
+              {company.phone && (
+                <div className="popover-row">
+                  <span className="popover-label">Phone:</span>
+                  <span className="popover-val">📞 {company.phone}</span>
+                </div>
+              )}
+
+              {company.email && (
+                <div className="popover-row">
+                  <span className="popover-label">Email:</span>
+                  <span className="popover-val">✉ {company.email}</span>
+                </div>
+              )}
+
+              {(company.bankName || company.upiId) && (
+                <div className="popover-bank-section">
+                  <div className="popover-bank-title">🏦 Bank &amp; Remittance</div>
+                  {company.bankName && (
+                    <div className="popover-bank-val">
+                      {company.bankName}
+                      {company.accountNumber && ` · A/C ${company.accountNumber}`}
+                      {company.ifscCode && ` · IFSC ${company.ifscCode}`}
+                    </div>
+                  )}
+                  {company.upiId && (
+                    <div className="popover-bank-val">📲 UPI: <strong>{company.upiId}</strong></div>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        </span>
+      </span>
     </div>
   );
 }
@@ -94,63 +98,129 @@ export default function SaleDialog({
   onSave,
   isLoading,
   error,
+  customers = [],
   products = [],
   company,
+  editSale = null,
+  defaultTransactionType = null,
+  defaultIsTemporary = false,
+  onRefreshData,
 }) {
-  const [saleNumber, setSaleNumber] = useState(`INV-${Date.now().toString().slice(-6)}`);
-  const [saleDate, setSaleDate] = useState(new Date().toISOString().slice(0, 10));
+  useEffect(() => {
+    if (onRefreshData) {
+      onRefreshData();
+    }
+  }, [onRefreshData]);
+  const isEditing = Boolean(editSale);
+  const [saleNumber, setSaleNumber] = useState(
+    editSale?.invoiceNumber || editSale?.saleNumber || `INV-${Date.now().toString().slice(-6)}`
+  );
+  const [saleDate, setSaleDate] = useState(
+    editSale?.invoiceDate ? editSale.invoiceDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
+  );
 
-  // Automatic GST Detection:
-  // If either GSTIN or PAN is entered -> GST Tax Invoice
-  // If neither (both are blank) -> Non-GST Bill (Zero Tax)
-  // Not selectable manually from the sales dialog.
-  const isGstInvoice = useMemo(() => {
+  // Tax Channel: User can freely issue either GST Tax Invoice or Non-GST Commercial Bill
+  // Defaults cleanly from editSale -> explicit caller default -> company GST/PAN setup
+  const [transactionType, setTransactionType] = useState(() => {
+    if (editSale?.transactionType) {
+      return editSale.transactionType.toUpperCase() === "NON_GST" ? "NON_GST" : "GST";
+    }
+    if (defaultTransactionType) {
+      return defaultTransactionType.toUpperCase() === "NON_GST" ? "NON_GST" : "GST";
+    }
     const hasGst = Boolean(company?.gstin && company.gstin.trim().length > 0);
     const hasPan = Boolean(company?.pan && company.pan.trim().length > 0);
-    return hasGst || hasPan;
-  }, [company?.gstin, company?.pan]);
+    return hasGst || hasPan ? "GST" : "NON_GST";
+  });
 
-  const transactionType = isGstInvoice ? "GST" : "NON_GST";
-  const [gstRate, setGstRate] = useState(18); // Invoice-level uniform GST rate
+  const isGstInvoice = transactionType === "GST";
+  const [gstRate, setGstRate] = useState(() => {
+    if (editSale?.items?.[0]?.taxRate != null && Number(editSale.items[0].taxRate) > 0) {
+      return Number(editSale.items[0].taxRate);
+    }
+    return 18;
+  });
 
-  // Customer is directly the company selected outside in the top header
-  const customerId = company?.id || "";
+  // Customer is chosen from customer party ledgers (Sundry Debtors)
+  const [isCustomerModalOpen, setIsCustomerModalOpen] = useState(false);
+  const [customerId, setCustomerId] = useState(
+    editSale?.customerId || (customers.length > 0 ? customers[0].id : "")
+  );
+  const hasAutoSelectedCustomer = useRef(
+    Boolean(editSale?.customerId || customers.length > 0)
+  );
+
+  useEffect(() => {
+    if (
+      !hasAutoSelectedCustomer.current &&
+      !isEditing &&
+      customers.length > 0 &&
+      !customerId
+    ) {
+      hasAutoSelectedCustomer.current = true;
+      setCustomerId(customers[0].id);
+    }
+  }, [customers, isEditing, customerId]);
 
   const selectedCustomer = useMemo(() => {
+    const found = customers.find((c) => c.id === customerId);
+    if (found) {
+      return {
+        id: found.id,
+        name: found.partyName || found.name,
+        partyName: found.partyName || found.name,
+        companyCode: found.companyCode || found.partyCode || found.code,
+        gstin: found.gstin,
+        pan: found.pan,
+        city: found.city,
+        stateId: found.stateId,
+        state: found.state || found.stateName,
+        address: found.address || [found.addressLine1, found.addressLine2, found.city, found.state].filter(Boolean).join(", "),
+        phone: found.phone,
+        email: found.email,
+      };
+    }
     return {
-      id: company?.id,
-      name: company?.companyName,
-      partyName: company?.companyName,
-      companyCode: company?.companyCode,
-      gstin: company?.gstin,
-      pan: company?.pan,
-      city: company?.city,
-      state: company?.state || company?.stateName,
-      address: [company?.addressLine1, company?.addressLine2, company?.city, company?.pincode].filter(Boolean).join(", "),
-      phone: company?.phone,
-      email: company?.email,
+      id: editSale?.customerId || "",
+      name: editSale?.customerName || "",
+      partyName: editSale?.customerName || "",
+      gstin: editSale?.customerGstin || "",
+      address: editSale?.customerAddress || "",
+      phone: editSale?.customerPhone || "",
+      email: editSale?.customerEmail || "",
     };
-  }, [company]);
+  }, [customerId, customers, editSale]);
 
-  const [remarks, setRemarks] = useState("");
-  const [otherCharges, setOtherCharges] = useState(0);
-  const [roundOff, setRoundOff] = useState(0);
-  const [paidAmount, setPaidAmount] = useState(0);
-  const [paymentMode, setPaymentMode] = useState("CREDIT"); // CASH | BANK | UPI | CREDIT
+  const [isTemporary, setIsTemporary] = useState(
+    editSale ? Boolean(editSale.isTemporary) : Boolean(defaultIsTemporary)
+  );
+  const [remarks] = useState(editSale?.remarks || "");
+  const [otherCharges, setOtherCharges] = useState(editSale?.otherCharges || 0);
+  const [paidAmount, setPaidAmount] = useState(editSale?.paidAmount || 0);
+  const [paymentMode, setPaymentMode] = useState(editSale?.paymentMode || "CREDIT"); // CASH | BANK | UPI | CREDIT
 
-
-  const [items, setItems] = useState([
-    {
-      productId: products[0]?.id || "",
-      quantity: 1,
-      unitPrice: products[0]?.sellingPrice || products[0]?.purchasePrice || 0,
-      discountPercent: 0,
-    },
-  ]);
+  const [items, setItems] = useState(() => {
+    if (editSale?.items && editSale.items.length > 0) {
+      return editSale.items.map((it) => ({
+        productId: it.productId,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        discountPercent: it.discountPercent || 0,
+      }));
+    }
+    return [
+      {
+        productId: products[0]?.id || "",
+        quantity: 1,
+        unitPrice: products[0]?.sellingPrice || products[0]?.purchasePrice || 0,
+        discountPercent: 0,
+      },
+    ];
+  });
 
   // Sync products if products load after mount
   useEffect(() => {
-    if (products.length > 0 && items.length === 1 && !items[0].productId) {
+    if (!isEditing && products.length > 0 && items.length === 1 && !items[0].productId) {
       setItems([
         {
           productId: products[0].id,
@@ -160,23 +230,41 @@ export default function SaleDialog({
         },
       ]);
     }
-  }, [products]);
+  }, [products, isEditing]);
 
   // Determine if Inter-State (IGST) or Intra-State (CGST+SGST)
-  // Seller State: Gujarat (24)
+  // Prioritizes explicit stateId on company & buyer, then numeric 2-digit GSTIN state prefix
   const isInterState = useMemo(() => {
     if (transactionType !== "GST") return false;
-    const sellerStateCode = "24";
-    const customerGstin = company?.gstin || "";
-    if (customerGstin.length >= 2) {
-      return customerGstin.substring(0, 2) !== sellerStateCode;
+    const resolveNumericStateCode = (stateId, gstin) => {
+      if (stateId !== null && stateId !== undefined && stateId !== "") {
+        const num = Number(stateId);
+        if (!Number.isNaN(num) && num > 0) return num;
+      }
+      const cleanGstin = (gstin || "").trim();
+      if (/^\d{2}/.test(cleanGstin)) {
+        return Number(cleanGstin.slice(0, 2));
+      }
+      return null;
+    };
+
+    const sellerState = resolveNumericStateCode(company?.stateId, company?.gstin);
+    const buyerState = resolveNumericStateCode(
+      selectedCustomer?.stateId,
+      selectedCustomer?.gstin
+    );
+    if (sellerState !== null && buyerState !== null) {
+      return sellerState !== buyerState;
     }
-    if (company?.state || company?.city) {
-      const stateOrCity = (company.state || company.city || "").toLowerCase();
-      return !stateOrCity.includes("gujarat") && !stateOrCity.includes("ahmedabad") && !stateOrCity.includes("surat") && !stateOrCity.includes("rajkot");
+    if (selectedCustomer?.state || selectedCustomer?.city) {
+      const buyerLoc = (selectedCustomer.state || selectedCustomer.city || "").toLowerCase();
+      const sellerLoc = (company?.state || company?.city || "").toLowerCase();
+      if (sellerLoc && buyerLoc) {
+        return !sellerLoc.includes(buyerLoc) && !buyerLoc.includes(sellerLoc);
+      }
     }
     return false;
-  }, [transactionType, company]);
+  }, [transactionType, company, selectedCustomer]);
 
   const handleAddItem = () => {
     const defaultProd = products[0];
@@ -211,7 +299,6 @@ export default function SaleDialog({
       return next;
     });
   };
-
 
   // Calculations using uniform invoice-level gstRate
   const calculatedItems = useMemo(() => {
@@ -265,18 +352,50 @@ export default function SaleDialog({
   const totalIgst = calculatedItems.reduce((s, it) => s + it.igstAmount, 0);
   const totalTaxAmount = totalCgst + totalSgst + totalIgst;
 
-  const rawGrandTotal = totalTaxable + totalTaxAmount + Number(otherCharges || 0) + Number(roundOff || 0);
+  const preRoundTotal = totalTaxable + totalTaxAmount + Number(otherCharges || 0);
+  const effectiveRoundOff = Number(
+    (Math.round(preRoundTotal) - preRoundTotal).toFixed(2)
+  );
+
+  const rawGrandTotal = preRoundTotal + effectiveRoundOff;
   const grandTotal = Math.max(rawGrandTotal, 0);
-  const balanceAmount = Math.max(grandTotal - Number(paidAmount || 0), 0);
+  const effectivePaidAmount = paymentMode === "CREDIT" ? 0 : Number(paidAmount || 0);
+  const balanceAmount = Math.max(grandTotal - effectivePaidAmount, 0);
+
+  // Check if any selected line exceeds current warehouse stock (for real Non-GST / GST invoices)
+  const lowStockLineCount = useMemo(() => {
+    if (isTemporary) return 0;
+    const qtyByProduct = new Map();
+    items.forEach((it) => {
+      if (!it.productId) return;
+      qtyByProduct.set(it.productId, (qtyByProduct.get(it.productId) || 0) + Number(it.quantity || 0));
+    });
+    let count = 0;
+    qtyByProduct.forEach((requestedQty, prodId) => {
+      const prod = products.find((p) => p.id === prodId);
+      if (prod && requestedQty > Number(prod.currentStock || 0)) {
+        count += 1;
+      }
+    });
+    return count;
+  }, [items, products, isTemporary]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!customerId) {
-      alert("Please select an active customer");
+      alert("Please select an active customer party");
       return;
     }
     if (items.some((it) => !it.productId || Number(it.quantity) <= 0)) {
       alert("Please ensure each line item has a valid product and quantity > 0");
+      return;
+    }
+    if (items.some((it) => Number(it.unitPrice) < 0 || Number(it.discountPercent || 0) < 0 || Number(it.discountPercent || 0) > 100)) {
+      alert("Please verify unit price (>= 0) and discount % (0 to 100)");
+      return;
+    }
+    if (effectivePaidAmount < 0 || effectivePaidAmount > grandTotal) {
+      alert("Paid amount must be between ₹0.00 and the Invoice Grand Total");
       return;
     }
 
@@ -292,9 +411,10 @@ export default function SaleDialog({
       customerGstin: selectedCustomer?.gstin,
       transactionType,
       paymentMode,
+      isTemporary,
       otherCharges: Number(otherCharges || 0),
-      roundOff: Number(roundOff || 0),
-      paidAmount: Number(paidAmount || 0),
+      roundOff: Number(effectiveRoundOff || 0),
+      paidAmount: Number(effectivePaidAmount || 0),
       remarks: remarks.trim() || null,
       items: items.map((it) => ({
         productId: it.productId,
@@ -305,7 +425,7 @@ export default function SaleDialog({
       })),
     };
 
-    onSave(payload);
+    onSave(payload, editSale?.id);
   };
 
   const formatINR = (val) =>
@@ -315,45 +435,110 @@ export default function SaleDialog({
     })}`;
 
   return (
-    <div className="sale-modal-overlay" onClick={onClose}>
-      <div className="sale-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="sale-modal-overlay">
+      <div className="sale-modal sale-modal--create">
         <header className="sale-modal__header">
           <div className="sale-modal__header-left">
             <span className="sale-modal__icon">🧾</span>
             <div>
-              <h2 className="sale-modal__title">Create Sales Invoice</h2>
+              <h2 className="sale-modal__title">
+                {isEditing ? "Edit Sales Invoice" : "Create Sales Invoice"}
+              </h2>
               <div className="sale-header-company-inline">
                 <span className="sale-header-label">Company:</span>
-                <CompanyHoverInfo company={company} label="Company Details" badge="🏢" />
+                <CompanyHoverInfo company={company} label="Master Company (Issuer)" badge="🏢" />
               </div>
             </div>
           </div>
-          <button type="button" className="sale-modal__close" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            {/* Full Segmented Toggle Button (Standard Real <-> Proforma / Temp) */}
+            <div className="sale-mode-segmented" role="group" aria-label="Invoice Mode">
+              <button
+                type="button"
+                aria-pressed={!isTemporary}
+                className={`sale-mode-seg-btn ${!isTemporary ? "is-active-real" : ""}`}
+                onClick={() => setIsTemporary(false)}
+                title="Official sales invoice with live stock deduction and ledger posting"
+              >
+                <span>📦</span>
+                <span>Standard Real</span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={isTemporary}
+                className={`sale-mode-seg-btn ${isTemporary ? "is-active-temp" : ""}`}
+                onClick={() => setIsTemporary(true)}
+                title="Temporary / Proforma invoice with zero stock reduction and off-record ledger"
+              >
+                <span>⏳</span>
+                <span>Proforma / Temp</span>
+                <span className="sale-mode-seg-pill">0 STOCK</span>
+              </button>
+            </div>
+
+            <button type="button" className="sale-modal__close" onClick={onClose} aria-label="Close">
+              ✕
+            </button>
+          </div>
         </header>
 
-        {error && <ErrorMessage message={error?.data?.message || "Failed to create sales invoice"} />}
+        {error && <ErrorMessage message={error?.data?.message || error?.error || "Failed to save sales invoice"} />}
 
         <form onSubmit={handleSubmit} className="sale-modal__form">
-          {/* Section 1: Invoice Header Info */}
+          {/* Top Single Compact Card: Customer Name + Invoice Details */}
           <div className="sale-card">
             <div className="sale-card__header">
               <h3>Invoice Details</h3>
-              <div className="sale-auto-badge">
-                {isGstInvoice ? (
-                  <span className="badge-pill badge-pill--blue" title="Auto-detected: GSTIN or PAN registered on company">
-                    🇮🇳 GST Tax Invoice {company?.gstin ? `(${company.gstin})` : `(PAN: ${company?.pan})`}
-                  </span>
-                ) : (
-                  <span className="badge-pill badge-pill--teal" title="Auto-detected: Neither GSTIN nor PAN entered on company">
-                    📄 Non-GST Bill (Zero Tax)
-                  </span>
-                )}
+              <div className="sale-type-segmented" role="group" aria-label="Tax Channel">
+                <button
+                  type="button"
+                  aria-pressed={isGstInvoice}
+                  className={`sale-type-seg-btn ${isGstInvoice ? "is-active-gst" : ""}`}
+                  onClick={() => setTransactionType("GST")}
+                  title="Standard GST Tax Invoice (CGST+SGST or IGST)"
+                >
+                  <span>🇮🇳</span>
+                  <span>GST Tax Invoice</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!isGstInvoice}
+                  className={`sale-type-seg-btn ${!isGstInvoice ? "is-active-nongst" : ""}`}
+                  onClick={() => setTransactionType("NON_GST")}
+                  title="Non-GST Commercial Bill of Supply (0% Tax, stock still deducted on Standard Real)"
+                >
+                  <span>📄</span>
+                  <span>Non-GST Bill (0% Tax)</span>
+                </button>
               </div>
             </div>
 
-            <div className="sale-grid-4">
+            <div className="sale-top-single-grid">
+              <div className="sale-form-group">
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px" }}>
+                  <label htmlFor="customerSelect" style={{ margin: 0 }}>
+                    Customer Name <strong style={{ color: "#dc2626" }}>*</strong>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn-add-customer-compact"
+                    onClick={() => setIsCustomerModalOpen(true)}
+                    title="Register a new customer party ledger"
+                  >
+                    + Add Customer
+                  </button>
+                </div>
+                <SaleCustomerAutocomplete
+                  inputId="customerSelect"
+                  customers={customers}
+                  value={customerId}
+                  onChange={(id) => setCustomerId(id)}
+                  placeholder="Type to search customer name..."
+                />
+              </div>
+
               <div className="sale-form-group">
                 <label>Invoice Number *</label>
                 <input
@@ -379,7 +564,7 @@ export default function SaleDialog({
               {isGstInvoice ? (
                 <>
                   <div className="sale-form-group">
-                    <label>GST Rate (Applied to all items) *</label>
+                    <label>GST Rate *</label>
                     <select
                       className="sale-select"
                       value={gstRate}
@@ -402,7 +587,7 @@ export default function SaleDialog({
                         </span>
                       ) : (
                         <span className="badge-pill badge-pill--blue" title="Intra-State CGST + SGST applies">
-                          🏢 Intra-State CGST ({gstRate / 2}%) + SGST ({gstRate / 2}%)
+                          🏢 CGST ({gstRate / 2}%) + SGST ({gstRate / 2}%)
                         </span>
                       )}
                     </div>
@@ -413,7 +598,7 @@ export default function SaleDialog({
                   <label>Tax Treatment</label>
                   <div className="sale-badge-display">
                     <span className="badge-pill badge-pill--teal">
-                      🚫 Non-GST Bill (0% Tax · No GSTIN / PAN configured)
+                      🚫 Non-GST Bill (0% Tax)
                     </span>
                   </div>
                 </div>
@@ -421,14 +606,29 @@ export default function SaleDialog({
             </div>
           </div>
 
-          {/* Section 2: Items Table */}
+          {/* Section 3: Items Table */}
           <div className="sale-card">
             <div className="sale-card__header">
               <h3>
                 Sold Products ({items.length})
-                <span className="sale-card__stock-note">
-                  📦 Stock will be automatically deducted from inventory
-                </span>
+                {isTemporary ? (
+                  <span className="sale-card__stock-note" style={{ color: "#0284c7" }}>
+                    ⏳ Proforma Mode: Zero stock deduction (Mock estimate)
+                  </span>
+                ) : (
+                  <span className="sale-card__stock-note">
+                    📦 Stock will be automatically deducted from inventory
+                  </span>
+                )}
+                {!isTemporary && lowStockLineCount > 0 && (
+                  <span
+                    className="sale-card__stock-note"
+                    style={{ color: "#b45309", background: "#fef3c7", padding: "2px 8px", borderRadius: "999px" }}
+                    title="Requested quantity exceeds current warehouse stock on some item(s); stock will deduct below zero."
+                  >
+                    ⚠ {lowStockLineCount} item{lowStockLineCount > 1 ? "s" : ""} exceed available stock
+                  </span>
+                )}
               </h3>
               <Button type="button" variant="outline" size="sm" onClick={handleAddItem}>
                 + Add Product
@@ -440,58 +640,37 @@ export default function SaleDialog({
                 <thead>
                   <tr>
                     <th style={{ width: "38px", textAlign: "center" }}>#</th>
-                    <th style={{ minWidth: "300px" }}>Product &amp; Available Stock</th>
+                    <th style={{ minWidth: "300px" }}>Product</th>
                     <th style={{ width: "95px", textAlign: "center" }}>Qty (PCS)</th>
                     <th style={{ width: "120px", textAlign: "right" }}>Unit Price (₹)</th>
-                    <th style={{ width: "95px", textAlign: "center" }}>Discount (%)</th>
-                    <th style={{ width: "120px", textAlign: "right" }}>Taxable (₹)</th>
+                    <th style={{ width: "108px", textAlign: "center" }}>Discount (%)</th>
+                    <th style={{ width: "120px", textAlign: "right" }}>
+                      {isGstInvoice ? "Taxable (₹)" : "Net Amount (₹)"}
+                    </th>
                     <th style={{ width: "130px", textAlign: "right" }}>Total (₹)</th>
                     <th style={{ width: "36px" }}></th>
                   </tr>
                 </thead>
                 <tbody>
                   {calculatedItems.map((item, index) => {
-                    const prod = products.find((p) => p.id === item.productId);
-                    const currentStock = Number(prod?.currentStock || 0);
-                    const isLowStock = Number(item.quantity) > currentStock;
-
                     return (
                       <tr key={index}>
-                        <td style={{ textAlign: "center", color: "#64748b", fontWeight: 700, verticalAlign: "middle" }}>
-                          {index + 1}
-                        </td>
+                        <td style={{ textAlign: "center", color: "#64748b" }}>{index + 1}</td>
+
                         <td>
                           <SaleProductAutocomplete
                             products={products}
                             value={item.productId}
-                            onChange={(productId) => handleItemChange(index, "productId", productId)}
-                            placeholder="Type to search product or SKU..."
+                            onChange={(prodId) => handleItemChange(index, "productId", prodId)}
+                            placeholder="Type to search product code, name, category..."
                           />
-                          {prod && (
-                            <div className="sale-item-stock-info">
-                              <span
-                                className={`stock-indicator ${
-                                  currentStock <= 0
-                                    ? "stock-out"
-                                    : isLowStock
-                                    ? "stock-warning"
-                                    : "stock-ok"
-                                }`}
-                              >
-                                Current Stock: {currentStock} PCS
-                              </span>
-                              {isLowStock && (
-                                <span className="stock-alert-pill">⚠️ Exceeds Available</span>
-                              )}
-                            </div>
-                          )}
                         </td>
 
                         <td>
                           <input
                             type="number"
-                            min="1"
-                            step="1"
+                            min="0.01"
+                            step="any"
                             className="sale-input"
                             style={{ textAlign: "center" }}
                             value={item.quantity}
@@ -550,98 +729,14 @@ export default function SaleDialog({
                 </tbody>
               </table>
             </div>
-            <div className="sale-table-footer-actions">
-              <Button type="button" variant="outline" size="sm" onClick={handleAddItem}>
-                + Add Another Product Line (Row #{items.length + 1})
-              </Button>
-              <span className="sale-items-count-badge">Total Products: {items.length} Lines</span>
-            </div>
           </div>
 
-          {/* Section 3: Totals & Summary */}
-          <div className="sale-bottom-layout">
-            <div className="sale-remarks-panel">
-              <label>Remarks / Payment Notes</label>
-              <textarea
-                className="sale-textarea"
-                rows="4"
-                placeholder="e.g., Payment terms 30 days, dispatch via transport, vehicle number..."
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-              />
-            </div>
-
-            <div className="sale-summary-card">
-              <div className="summary-row">
-                <span>Subtotal (Gross Value):</span>
-                <strong>{formatINR(subtotal)}</strong>
-              </div>
-
-              {totalDiscount > 0 && (
-                <div className="summary-row text-success">
-                  <span>Product Discounts:</span>
-                  <span>- {formatINR(totalDiscount)}</span>
-                </div>
-              )}
-
-              <div className="summary-row highlight">
-                <span>Taxable Goods Value:</span>
-                <strong>{formatINR(totalTaxable)}</strong>
-              </div>
-
-              {transactionType === "GST" && (
-                <>
-                  {!isInterState ? (
-                    <>
-                      <div className="summary-row">
-                        <span>CGST ({gstRate / 2}%):</span>
-                        <span>{formatINR(totalCgst)}</span>
-                      </div>
-                      <div className="summary-row">
-                        <span>SGST ({gstRate / 2}%):</span>
-                        <span>{formatINR(totalSgst)}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="summary-row">
-                      <span>IGST ({gstRate}%):</span>
-                      <span>{formatINR(totalIgst)}</span>
-                    </div>
-                  )}
-                  <div className="summary-row">
-                    <span>Total GST Amount ({gstRate}%):</span>
-                    <strong>{formatINR(totalTaxAmount)}</strong>
-                  </div>
-                </>
-              )}
-
-              <div className="summary-row">
-                <span>Freight / Extra Charges (₹):</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  className="sale-summary-input"
-                  value={otherCharges}
-                  onChange={(e) => setOtherCharges(e.target.value)}
-                />
-              </div>
-
-              <div className="summary-row">
-                <span>Round Off (₹):</span>
-                <input
-                  type="number"
-                  step="0.01"
-                  className="sale-summary-input"
-                  value={roundOff}
-                  onChange={(e) => setRoundOff(e.target.value)}
-                />
-              </div>
-
-              <div className="summary-divider" />
-
-              <div className="summary-row grand-total-row">
-                <span>Grand Total (INR):</span>
-                <span className="grand-total-amount">{formatINR(grandTotal)}</span>
+          {/* Section 4: Settlement & Financial Summary Side-by-Side */}
+          <div className="sale-bottom-pair">
+            {/* Left: Payment & Additional Charges */}
+            <div className="sale-card sale-summary-card">
+              <div className="sale-card__header">
+                <h3>Payment &amp; Charges</h3>
               </div>
 
               <div className="summary-row">
@@ -649,7 +744,13 @@ export default function SaleDialog({
                 <select
                   className="sale-summary-select"
                   value={paymentMode}
-                  onChange={(e) => setPaymentMode(e.target.value)}
+                  onChange={(e) => {
+                    const nextMode = e.target.value;
+                    setPaymentMode(nextMode);
+                    if (nextMode === "CREDIT") {
+                      setPaidAmount(0);
+                    }
+                  }}
                 >
                   <option value="CASH">💵 Cash</option>
                   <option value="BANK">🏦 Bank Transfer (NEFT/IMPS)</option>
@@ -658,7 +759,7 @@ export default function SaleDialog({
                 </select>
               </div>
 
-              {paymentMode !== "CREDIT" && (
+              {paymentMode !== "CREDIT" ? (
                 <div className="summary-row">
                   <span>Paid Now (₹):</span>
                   <input
@@ -670,16 +771,27 @@ export default function SaleDialog({
                     placeholder="0.00"
                   />
                 </div>
-              )}
-
-              {paymentMode === "CREDIT" && (
+              ) : (
                 <div className="summary-row" style={{ fontSize: "0.75rem", color: "#6b7280" }}>
                   <span>Paid Now (₹):</span>
-                  <span style={{ fontStyle: "italic" }}>Full balance on credit (due in 30 days)</span>
+                  <span style={{ fontStyle: "italic" }}>Full balance on credit (30 days)</span>
                 </div>
               )}
 
-              <div className="summary-divider" />
+              <div className="summary-row">
+                <span>Freight / Delivery Charges (₹):</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="sale-summary-input"
+                  value={otherCharges}
+                  onChange={(e) => setOtherCharges(e.target.value)}
+                  placeholder="0.00"
+                />
+              </div>
+
+              <div className="summary-divider" style={{ marginTop: "auto" }} />
 
               <div className="summary-row due-row">
                 <span>Balance Due:</span>
@@ -688,20 +800,105 @@ export default function SaleDialog({
                 </strong>
               </div>
             </div>
-          </div>
 
+            {/* Right: Tax & Grand Total Summary */}
+            <div className="sale-card sale-summary-card">
+              <div className="sale-card__header">
+                <h3>Financial Summary</h3>
+              </div>
+
+              <div className="summary-row">
+                <span>Gross Total:</span>
+                <span>{formatINR(subtotal)}</span>
+              </div>
+
+              {totalDiscount > 0 && (
+                <div className="summary-row text-success">
+                  <span>Product Discounts:</span>
+                  <span>- {formatINR(totalDiscount)}</span>
+                </div>
+              )}
+
+              <div className="summary-row font-medium">
+                <span>{isGstInvoice ? "Taxable Supply Value:" : "Goods Net Subtotal:"}</span>
+                <span>{formatINR(totalTaxable)}</span>
+              </div>
+
+              {transactionType === "GST" && (
+                <>
+                  {isInterState ? (
+                    <div className="summary-row text-purple font-medium">
+                      <span>IGST ({gstRate}%):</span>
+                      <span>{formatINR(totalIgst)}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="summary-row text-primary">
+                        <span>CGST ({gstRate / 2}%):</span>
+                        <span>{formatINR(totalCgst)}</span>
+                      </div>
+                      <div className="summary-row text-primary">
+                        <span>SGST ({gstRate / 2}%):</span>
+                        <span>{formatINR(totalSgst)}</span>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
+              {Number(otherCharges) > 0 && (
+                <div className="summary-row">
+                  <span>Freight &amp; Charges:</span>
+                  <span>{formatINR(otherCharges)}</span>
+                </div>
+              )}
+
+              {Number(effectiveRoundOff) !== 0 && (
+                <div className="summary-row">
+                  <span>Round Off:</span>
+                  <span>{formatINR(effectiveRoundOff)}</span>
+                </div>
+              )}
+
+              <div className="summary-divider" style={{ marginTop: "auto" }} />
+
+              <div className="summary-row grand-total-row">
+                <span>Invoice Grand Total:</span>
+                <span className="grand-total-amount">{formatINR(grandTotal)}</span>
+              </div>
+            </div>
+          </div>
 
           <footer className="sale-modal__footer">
             <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" isLoading={isLoading}>
-              {transactionType === "GST" ? "Generate GST Tax Invoice" : "Generate Non-GST Invoice"}
+              {isEditing
+                ? (isTemporary ? "Update Proforma / Temporary Invoice" : "Update Sales Invoice")
+                : (isTemporary ? "Generate Proforma / Temporary Invoice" : (transactionType === "GST" ? "Generate GST Tax Invoice" : "Generate Non-GST Invoice"))}
             </Button>
           </footer>
         </form>
+
+        {/* Modal to Register a New Customer Party */}
+        {isCustomerModalOpen && (
+          <PartyDialog
+            open={isCustomerModalOpen}
+            defaultType="CUSTOMER"
+            onClose={() => setIsCustomerModalOpen(false)}
+            onSuccess={(saved) => {
+              setIsCustomerModalOpen(false);
+              if (onRefreshData) {
+                onRefreshData();
+              }
+              if (saved?.id) {
+                setCustomerId(saved.id);
+              }
+            }}
+          />
+        )}
       </div>
     </div>
   );
 }
-

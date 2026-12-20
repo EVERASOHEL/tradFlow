@@ -28,7 +28,11 @@ public class SecurityConfig {
     private final AccessDeniedHandler accessDeniedHandler;
 
     private static final String[] PUBLIC_ENDPOINTS = {
-            "/api/auth/**",
+            "/api/auth/login",
+            "/api/auth/refresh",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/logout",
             "/api/imports/market-rates",
             "/v3/api-docs/**",
             "/swagger-ui/**",

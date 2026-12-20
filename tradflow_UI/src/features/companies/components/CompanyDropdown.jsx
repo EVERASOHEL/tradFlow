@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useActiveCompany } from "../../../hooks/useActiveCompany";
-import { useGetCompaniesQuery } from "../companiesApi";
-import { useAuth } from "../../../hooks/useAuth";
+import { useGetMyCompaniesQuery } from "../companiesApi";
+import { usePermissions } from "../../../hooks/usePermissions";
 import { ROUTES } from "../../../constants/route.constants";
 import "./CompanyDropdown.css";
 
@@ -15,21 +15,36 @@ function getRecords(data) {
 }
 
 export default function CompanyDropdown() {
-  const { user } = useAuth();
-  const { activeCompany, selectCompany } = useActiveCompany();
+  const { isAdmin } = usePermissions();
+  const { activeCompany, selectCompany, clearCompany } = useActiveCompany();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const dropdownRef = useRef(null);
 
-  const { data: companiesData, isLoading } = useGetCompaniesQuery({ page: 0, size: 100 });
-  const companies = getRecords(companiesData);
+  const { data: companiesData, isLoading } = useGetMyCompaniesQuery();
+  const companies = getRecords(companiesData).filter((c) => c.active !== false);
 
-  // Set initial active company if none is set yet
+  // Sync active company with accessible companies (without forcing a single master)
   useEffect(() => {
-    if (!activeCompany && companies.length > 0) {
-      selectCompany(companies[0]);
+    if (isLoading) return;
+    if (companies.length === 0) {
+      if (activeCompany) {
+        clearCompany();
+      }
+      return;
     }
-  }, [activeCompany, companies, selectCompany]);
+    const matched = companies.find((c) => c.id === activeCompany?.id);
+    if (!matched) {
+      selectCompany(companies[0]);
+    } else if (
+      matched.companyName !== activeCompany?.companyName ||
+      matched.gstin !== activeCompany?.gstin ||
+      matched.bankName !== activeCompany?.bankName ||
+      matched.stateId !== activeCompany?.stateId
+    ) {
+      selectCompany(matched);
+    }
+  }, [activeCompany, companies, isLoading, selectCompany, clearCompany]);
 
   // Close when clicking outside
   useEffect(() => {
@@ -56,12 +71,8 @@ export default function CompanyDropdown() {
     );
   }, [companies, search]);
 
-  const displayName = activeCompany?.companyName || "Select Company";
+  const displayName = activeCompany?.companyName || (companies.length === 0 ? "No Company Created" : "Select Company");
   const displayCode = activeCompany?.companyCode || "";
-
-  const isAdmin = Array.isArray(user?.roles)
-    ? user.roles.some((r) => String(r?.code || r?.name || r).toUpperCase().includes("ADMIN"))
-    : false;
 
   return (
     <div className="company-dropdown-container" ref={dropdownRef}>
@@ -73,7 +84,7 @@ export default function CompanyDropdown() {
         aria-haspopup="true"
         title="Switch active company workspace"
       >
-        <span className="company-dropdown-dot" />
+        <span className="company-dropdown-dot" style={{ background: activeCompany ? "#10b981" : "#f59e0b" }} />
         <span className="company-dropdown-text">
           {displayCode ? <span className="company-dropdown-code">{displayCode}</span> : null}
           <strong>{displayName}</strong>
@@ -98,9 +109,7 @@ export default function CompanyDropdown() {
         <div className="company-dropdown-menu">
           <div className="company-dropdown-header">
             <span className="company-dropdown-heading">Select Working Company</span>
-            {companies.length > 0 && (
-              <span className="company-dropdown-count">{companies.length} accessible</span>
-            )}
+            <span className="company-dropdown-count">{companies.length} accessible</span>
           </div>
 
           <div className="company-dropdown-search-wrap">
@@ -131,7 +140,13 @@ export default function CompanyDropdown() {
             {isLoading ? (
               <div className="company-dropdown-empty">Loading companies...</div>
             ) : filtered.length === 0 ? (
-              <div className="company-dropdown-empty">No companies found</div>
+              <div className="company-dropdown-empty">
+                {companies.length === 0
+                  ? isAdmin
+                    ? "No companies created yet. Create your first company in Settings → Companies."
+                    : "No companies assigned to your user. Contact Admin."
+                  : "No matching companies found"}
+              </div>
             ) : (
               filtered.map((company) => {
                 const isCurrent = activeCompany?.id === company.id;
@@ -158,31 +173,19 @@ export default function CompanyDropdown() {
             )}
           </div>
 
-          <div className="company-dropdown-footer">
-            {activeCompany && (
-              <Link
-                to={ROUTES.SETTINGS_COMPANIES}
-                className="company-dropdown-manage-link"
-                style={{ color: "#0284c7", fontWeight: 600 }}
-                onClick={() => setIsOpen(false)}
-                title="Configure bank details, GSTIN, address for your active company"
-              >
-                ⚙️ Configure My Company →
-              </Link>
-            )}
-            {isAdmin && (
+          {isAdmin && (
+            <div className="company-dropdown-footer">
               <Link
                 to={ROUTES.SETTINGS_COMPANIES}
                 className="company-dropdown-manage-link"
                 onClick={() => setIsOpen(false)}
               >
-                Manage all companies →
+                + Create / Manage Companies →
               </Link>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
-

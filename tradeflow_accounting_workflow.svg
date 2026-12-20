@@ -1,0 +1,364 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1150" width="1600" height="1150" style="background:#090d16; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <!-- Gradients -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="headGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e293b"/>
+      <stop offset="50%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="masterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="purchGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#431407"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
+    </linearGradient>
+    <linearGradient id="saleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#082f49"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="finGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#064e3b"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <linearGradient id="rptGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b0764"/>
+      <stop offset="100%" stop-color="#581c87"/>
+    </linearGradient>
+    
+    <!-- Arrow Markers -->
+    <marker id="arrowOrange" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f97316"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc"/>
+    </marker>
+    
+    <!-- Filter Glow -->
+    <filter id="cardShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1600" height="1150" fill="url(#bgGrad)"/>
+  
+  <!-- Subtle Grid Lines -->
+  <g opacity="0.06">
+    <path d="M 0 150 L 1600 150 M 0 350 L 1600 350 M 0 550 L 1600 550 M 0 750 L 1600 750 M 0 950 L 1600 950" stroke="#ffffff" stroke-width="1"/>
+    <path d="M 200 0 L 200 1150 M 500 0 L 500 1150 M 800 0 L 800 1150 M 1100 0 L 1100 1150 M 1400 0 L 1400 1150" stroke="#ffffff" stroke-width="1"/>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- HEADER BANNER -->
+  <!-- ======================================================== -->
+  <rect x="40" y="25" width="1520" height="90" rx="10" fill="url(#headGrad)" stroke="#334155" stroke-width="1.5" filter="url(#cardShadow)"/>
+  <circle cx="80" cy="70" r="22" fill="#0284c7"/>
+  <text x="80" y="77" fill="#ffffff" font-size="20" font-weight="900" text-anchor="middle">TF</text>
+  <text x="120" y="62" fill="#f8fafc" font-size="22" font-weight="800" letter-spacing="-0.02em">TradeFlow Accounting &amp; ERP Architecture</text>
+  <text x="120" y="85" fill="#94a3b8" font-size="13" font-weight="500">End-to-End Enterprise Flow: Single Master Company • Party Sub-Ledgers • Inventory • Treasury • P&amp;L Analytics</text>
+  
+  <!-- Right Header Badges -->
+  <rect x="1350" y="50" width="180" height="40" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+  <circle cx="1370" cy="70" r="4" fill="#38bdf8"/>
+  <text x="1385" y="74" fill="#38bdf8" font-size="12" font-weight="700">COMP001 • MASTER</text>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 1: SINGLE MASTER COMPANY (CORE LEGAL ANCHOR) -->
+  <!-- ======================================================== -->
+  <g transform="translate(560, 140)">
+    <rect width="480" height="150" rx="10" fill="url(#masterGrad)" stroke="#6366f1" stroke-width="2" filter="url(#cardShadow)"/>
+    
+    <!-- Title Pill -->
+    <rect x="20" y="16" width="220" height="26" rx="13" fill="#3730a3"/>
+    <text x="32" y="33" fill="#e0e7ff" font-size="12" font-weight="800" letter-spacing="0.05em">👑 MASTER COMPANY (LEGAL ENTITY)</text>
+    
+    <rect x="350" y="16" width="110" height="26" rx="6" fill="#1e1b4b" stroke="#818cf8" stroke-width="1"/>
+    <text x="405" y="33" fill="#a5b4fc" font-size="11" font-weight="700" text-anchor="middle">🔒 CANNOT DELETE</text>
+
+    <text x="24" y="68" fill="#ffffff" font-size="16" font-weight="800">ABC Technologies Private Limited</text>
+    <text x="24" y="88" fill="#c7d2fe" font-size="11.5">Trade Name: ABC Tech • GSTIN: 24ABCDE1234F1Z5 • PAN: ABCDE1234F</text>
+    
+    <line x1="20" y1="102" x2="460" y2="102" stroke="#4338ca" stroke-width="1"/>
+    
+    <text x="24" y="122" fill="#93c5fd" font-size="11" font-weight="600">🏦 Primary Bank: SBI Current A/C #123456789 • IFSC: SBIN0001234 • UPI: abctech@ybl</text>
+    <text x="24" y="137" fill="#cbd5e1" font-size="10.5">Primary Legal Issuer on all Tax Invoices • Central Treasury Owner • Sole P&amp;L Entity</text>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 2: PARTIES & SUB-LEDGERS (SUPPLIERS & CUSTOMERS) -->
+  <!-- ======================================================== -->
+  
+  <!-- SUPPLIER LEDGERS (LEFT) -->
+  <g transform="translate(40, 160)">
+    <rect width="460" height="110" rx="8" fill="#1c1917" stroke="#ea580c" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="15" y="14" width="160" height="22" rx="4" fill="#431407"/>
+    <text x="24" y="29" fill="#ffedd5" font-size="11" font-weight="800">🏭 SUPPLIER LEDGERS</text>
+    <text x="185" y="30" fill="#fb923c" font-size="11" font-weight="700">(Sundry Creditors / Vendors)</text>
+    
+    <text x="20" y="58" fill="#e2e8f0" font-size="12" font-weight="600">• Domestic Vendors &amp; Component Suppliers</text>
+    <text x="20" y="78" fill="#e2e8f0" font-size="12" font-weight="600">• China &amp; Overseas Factories (LCL / FCL Imports)</text>
+    <text x="20" y="96" fill="#94a3b8" font-size="11">Maintains Inward Bills, Net Payable (Cr), and Payment Outflows</text>
+  </g>
+
+  <!-- CUSTOMER LEDGERS (RIGHT) -->
+  <g transform="translate(1100, 160)">
+    <rect width="460" height="110" rx="8" fill="#082f49" stroke="#0284c7" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="15" y="14" width="165" height="22" rx="4" fill="#0c4a6e"/>
+    <text x="24" y="29" fill="#e0f2fe" font-size="11" font-weight="800">👤 CUSTOMER LEDGERS</text>
+    <text x="190" y="30" fill="#38bdf8" font-size="11" font-weight="700">(Sundry Debtors / Buyers)</text>
+    
+    <text x="20" y="58" fill="#e2e8f0" font-size="12" font-weight="600">• B2B Corporate Clients &amp; Wholesale Distributors</text>
+    <text x="20" y="78" fill="#e2e8f0" font-size="12" font-weight="600">• Retail Buyers &amp; Commercial Accounts</text>
+    <text x="20" y="96" fill="#94a3b8" font-size="11">Maintains Outward Invoices, Net Receivable (Dr), and Receipts</text>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 3: INWARD PROCUREMENT & STOCK INCREMENT (LEFT COLUMN) -->
+  <!-- ======================================================== -->
+  <g transform="translate(40, 310)">
+    <rect width="460" height="360" rx="10" fill="#141010" stroke="#f97316" stroke-width="1.5" filter="url(#cardShadow)"/>
+    
+    <rect x="0" y="0" width="460" height="42" rx="10" fill="#271406"/>
+    <text x="20" y="27" fill="#fb923c" font-size="14" font-weight="800">1. INWARD PROCUREMENT &amp; PURCHASES</text>
+    <text x="360" y="27" fill="#fdba74" font-size="11" font-weight="700">STOCK INFLOW</text>
+
+    <!-- Step 1A -->
+    <rect x="20" y="58" width="420" height="68" rx="6" fill="#1c1917" stroke="#442a1b" stroke-width="1"/>
+    <text x="35" y="80" fill="#ffedd5" font-size="12.5" font-weight="700">A. Purchase Bill / China Import Inward</text>
+    <text x="35" y="98" fill="#94a3b8" font-size="11">• Records Vendor Invoices &amp; Customs Duty / Landed Cost</text>
+    <text x="35" y="114" fill="#94a3b8" font-size="11">• Generates Purchase Bill # and attaches Inward HSN codes</text>
+
+    <!-- Arrow down -->
+    <path d="M 230 126 L 230 148" stroke="#f97316" stroke-width="2" marker-end="url(#arrowOrange)"/>
+
+    <!-- Step 1B -->
+    <rect x="20" y="152" width="420" height="68" rx="6" fill="#1c1917" stroke="#442a1b" stroke-width="1"/>
+    <text x="35" y="174" fill="#ffedd5" font-size="12.5" font-weight="700">B. Real-Time Stock Increment</text>
+    <text x="35" y="192" fill="#86efac" font-size="11" font-weight="700">✓ Automatically increases Physical Stock on Hand (PCS)</text>
+    <text x="35" y="208" fill="#94a3b8" font-size="11">• Recalculates Average Landed Unit Cost in Product Master</text>
+
+    <!-- Arrow down -->
+    <path d="M 230 220 L 230 242" stroke="#f97316" stroke-width="2" marker-end="url(#arrowOrange)"/>
+
+    <!-- Step 1C -->
+    <rect x="20" y="246" width="420" height="92" rx="6" fill="#1c1917" stroke="#442a1b" stroke-width="1"/>
+    <text x="35" y="268" fill="#ffedd5" font-size="12.5" font-weight="700">C. Sub-Ledger Posting (Credit Vendor)</text>
+    <text x="35" y="286" fill="#fca5a5" font-size="11" font-weight="700">→ Supplier Ledger: Credited with Bill Amount (We Owe Money)</text>
+    <text x="35" y="302" fill="#94a3b8" font-size="11">• Purchase Account: Debited with Taxable Sourcing Cost</text>
+    <text x="35" y="318" fill="#94a3b8" font-size="11">• Input Tax Credit (ITC): Recorded under Input CGST/SGST/IGST</text>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 4: CENTRAL INVENTORY & PRODUCT MASTER (CENTER COLUMN) -->
+  <!-- ======================================================== -->
+  <g transform="translate(560, 320)">
+    <rect width="480" height="340" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="0" y="0" width="480" height="42" rx="10" fill="#0c4a6e"/>
+    <text x="24" y="27" fill="#bae6fd" font-size="14" font-weight="800">2. PRODUCT CATALOG &amp; LIVE STOCK INVENTORY</text>
+    
+    <g transform="translate(20, 56)">
+      <!-- Box Stock -->
+      <rect width="440" height="74" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+      <text x="16" y="26" fill="#38bdf8" font-size="13" font-weight="800">📦 Live Inventory Ledger (Product SKU Level)</text>
+      <text x="16" y="46" fill="#e2e8f0" font-size="11.5">• Inward Receipts (+) from Domestic Purchases &amp; China Imports</text>
+      <text x="16" y="63" fill="#e2e8f0" font-size="11.5">• Outward Deductions (-) upon Confirmed Sales Invoices</text>
+    </g>
+
+    <g transform="translate(20, 142)">
+      <!-- Box Stock Health -->
+      <rect width="440" height="84" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+      <text x="16" y="26" fill="#facc15" font-size="13" font-weight="800">⚠️ Reorder Limit &amp; Valuation Tracking</text>
+      <text x="16" y="46" fill="#e2e8f0" font-size="11.5">• In Stock / Low Stock / Out of Stock alerts</text>
+      <text x="16" y="63" fill="#e2e8f0" font-size="11.5">• Automated Inventory Valuation based on Landed Unit Cost</text>
+      <text x="16" y="78" fill="#94a3b8" font-size="10.5">• Complete Movement Audit Ledger for stock adjustments</text>
+    </g>
+
+    <g transform="translate(20, 238)">
+      <!-- Treasury Link -->
+      <rect width="440" height="80" rx="6" fill="#064e3b" stroke="#059669" stroke-width="1"/>
+      <text x="16" y="26" fill="#6ee7b7" font-size="13" font-weight="800">🏦 Central Treasury &amp; Bank Accounts</text>
+      <text x="16" y="46" fill="#ffffff" font-size="11.5">• Current Bank Accounts (SBI, HDFC) + Cash In Hand</text>
+      <text x="16" y="63" fill="#a7f3d0" font-size="11">• Real-time balance updates on Voucher Confirmations</text>
+    </g>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 5: OUTWARD SALES & BILLING (RIGHT COLUMN) -->
+  <!-- ======================================================== -->
+  <g transform="translate(1100, 310)">
+    <rect width="460" height="360" rx="10" fill="#082136" stroke="#0284c7" stroke-width="1.5" filter="url(#cardShadow)"/>
+    
+    <rect x="0" y="0" width="460" height="42" rx="10" fill="#075985"/>
+    <text x="20" y="27" fill="#e0f2fe" font-size="14" font-weight="800">3. OUTWARD BILLING &amp; SALES INVOICES</text>
+    <text x="355" y="27" fill="#bae6fd" font-size="11" font-weight="700">STOCK OUTFLOW</text>
+
+    <!-- Step 3A -->
+    <rect x="20" y="58" width="420" height="68" rx="6" fill="#0c4a6e" stroke="#0369a1" stroke-width="1"/>
+    <text x="35" y="80" fill="#e0f2fe" font-size="12.5" font-weight="700">A. Create Tax Invoice (Dual Channel)</text>
+    <text x="35" y="98" fill="#bae6fd" font-size="11">• Seller: Master Company (Prints Tax &amp; Bank Details)</text>
+    <text x="35" y="114" fill="#bae6fd" font-size="11">• Buyer: Selected Customer Party Ledger (GSTIN / Address)</text>
+
+    <!-- Arrow down -->
+    <path d="M 230 126 L 230 148" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+    <!-- Step 3B -->
+    <rect x="20" y="152" width="420" height="68" rx="6" fill="#0c4a6e" stroke="#0369a1" stroke-width="1"/>
+    <text x="35" y="174" fill="#e0f2fe" font-size="12.5" font-weight="700">B. Automated Stock Deduction</text>
+    <text x="35" y="192" fill="#fca5a5" font-size="11" font-weight="700">✓ Deducts sold quantity from Live Stock on Hand</text>
+    <text x="35" y="208" fill="#bae6fd" font-size="11">• Prevents over-selling with real-time inventory checks</text>
+
+    <!-- Arrow down -->
+    <path d="M 230 220 L 230 242" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+    <!-- Step 3C -->
+    <rect x="20" y="246" width="420" height="92" rx="6" fill="#0c4a6e" stroke="#0369a1" stroke-width="1"/>
+    <text x="35" y="268" fill="#e0f2fe" font-size="12.5" font-weight="700">C. Customer Sub-Ledger &amp; GST Output</text>
+    <text x="35" y="286" fill="#86efac" font-size="11" font-weight="700">→ Customer Ledger: Debited with Invoice Value (Owes Us Money)</text>
+    <text x="35" y="302" fill="#bae6fd" font-size="11">• Sales Turnover: Credited under Sales Revenue</text>
+    <text x="35" y="318" fill="#bae6fd" font-size="11">• Output Tax Liability: CGST/SGST/IGST booked for GST filing</text>
+  </g>
+
+  <!-- Connecting Arrows Between Inward/Outward and Central Inventory -->
+  <!-- Purchases to Inventory -->
+  <path d="M 500 460 L 555 460" stroke="#f97316" stroke-width="2.5" stroke-dasharray="4" marker-end="url(#arrowOrange)"/>
+  <!-- Inventory to Sales -->
+  <path d="M 1045 460 L 1095 460" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4" marker-end="url(#arrowBlue)"/>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 6: TREASURY SETTLEMENTS & VOUCHERS (LOWER MIDDLE) -->
+  <!-- ======================================================== -->
+  <g transform="translate(40, 690)">
+    <rect width="1520" height="135" rx="10" fill="#062e24" stroke="#059669" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="0" y="0" width="1520" height="34" rx="10" fill="#047857"/>
+    <text x="24" y="23" fill="#ecfdf5" font-size="13" font-weight="800">4. TREASURY TRANSACTIONS &amp; DOUBLE-ENTRY VOUCHER SETTLEMENTS</text>
+
+    <!-- Receipt -->
+    <g transform="translate(25, 46)">
+      <rect width="345" height="72" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+      <text x="16" y="24" fill="#a7f3d0" font-size="12.5" font-weight="800">📥 + Customer Payment Receipt</text>
+      <text x="16" y="44" fill="#ffffff" font-size="11">Debit: Bank / Cash Account (Funds Inflow)</text>
+      <text x="16" y="60" fill="#86efac" font-size="11">Credit: Customer Ledger (Clears Outstanding Due)</text>
+    </g>
+
+    <!-- Payment -->
+    <g transform="translate(395, 46)">
+      <rect width="345" height="72" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+      <text x="16" y="24" fill="#a7f3d0" font-size="12.5" font-weight="800">💳 - Supplier Payment Outflow</text>
+      <text x="16" y="44" fill="#ffffff" font-size="11">Debit: Supplier Ledger (Clears Payable Bill)</text>
+      <text x="16" y="60" fill="#fca5a5" font-size="11">Credit: Bank / Cash Account (Funds Outflow)</text>
+    </g>
+
+    <!-- Expense -->
+    <g transform="translate(765, 46)">
+      <rect width="345" height="72" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+      <text x="16" y="24" fill="#a7f3d0" font-size="12.5" font-weight="800">🏷️ Direct Operating Expenses</text>
+      <text x="16" y="44" fill="#ffffff" font-size="11">Debit: Expense Category (Rent, Freight, Salaries)</text>
+      <text x="16" y="60" fill="#fca5a5" font-size="11">Credit: Bank / Cash Account (Funds Outflow)</text>
+    </g>
+
+    <!-- Contra -->
+    <g transform="translate(1135, 46)">
+      <rect width="360" height="72" rx="6" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+      <text x="16" y="24" fill="#a7f3d0" font-size="12.5" font-weight="800">🔄 Contra Internal Transfers</text>
+      <text x="16" y="44" fill="#ffffff" font-size="11">Debit: Destination Account (e.g. Cash in Hand)</text>
+      <text x="16" y="60" fill="#ffffff" font-size="11">Credit: Source Account (e.g. SBI Bank)</text>
+    </g>
+  </g>
+
+  <!-- ======================================================== -->
+  <!-- ZONE 7: FINANCIAL REPORTS & YEARLY PEAK ANALYTICS -->
+  <!-- ======================================================== -->
+  <g transform="translate(40, 845)">
+    <rect width="1520" height="275" rx="10" fill="#1e1035" stroke="#a855f7" stroke-width="1.5" filter="url(#cardShadow)"/>
+    <rect x="0" y="0" width="1520" height="38" rx="10" fill="#6b21a8"/>
+    <text x="24" y="25" fill="#fdf4ff" font-size="14" font-weight="800">5. FINANCIAL INTELLIGENCE, AUDITING &amp; YEARLY PROFIT &amp; LOSS ANALYTICS</text>
+    <text x="1310" y="25" fill="#e9d5ff" font-size="12" font-weight="700">EXECUTIVE DASHBOARD</text>
+
+    <!-- Left Reports Column -->
+    <g transform="translate(25, 52)">
+      <!-- Party Statements -->
+      <rect width="360" height="64" rx="6" fill="#2e1065" stroke="#7e22ce" stroke-width="1"/>
+      <text x="16" y="24" fill="#e9d5ff" font-size="12" font-weight="800">👥 Dual Party Statements (Ledger Books)</text>
+      <text x="16" y="42" fill="#c084fc" font-size="11">• Customer Ledgers (Debtors): Invoices vs Receipts</text>
+      <text x="16" y="56" fill="#c084fc" font-size="11">• Supplier Ledgers (Creditors): Bills vs Payments</text>
+
+      <!-- Cash/Bank Book -->
+      <rect y="74" width="360" height="64" rx="6" fill="#2e1065" stroke="#7e22ce" stroke-width="1"/>
+      <text x="16" y="98" fill="#e9d5ff" font-size="12" font-weight="800">📖 Cash &amp; Bank Book Reconciliation</text>
+      <text x="16" y="116" fill="#c084fc" font-size="11">• Chronological Inflow / Outflow Audit Trail</text>
+      <text x="16" y="130" fill="#c084fc" font-size="11">• Verified running balance against physical bank statements</text>
+
+      <!-- P&L Period Report -->
+      <rect y="148" width="360" height="64" rx="6" fill="#2e1065" stroke="#7e22ce" stroke-width="1"/>
+      <text x="16" y="172" fill="#e9d5ff" font-size="12" font-weight="800">📊 Custom Period Profit &amp; Loss</text>
+      <text x="16" y="190" fill="#c084fc" font-size="11">• Sales Revenue - Purchase Cost = Gross Profit</text>
+      <text x="16" y="204" fill="#c084fc" font-size="11">• Deducts Categorized Operating Expenses to get Net Profit</text>
+    </g>
+
+    <!-- Right: The 4 Peak Analytics KPI Cards & 12-Month Engine -->
+    <g transform="translate(415, 52)">
+      <rect width="1080" height="212" rx="8" fill="#140827" stroke="#9333ea" stroke-width="1"/>
+      
+      <!-- Top Badges inside analytics -->
+      <text x="20" y="24" fill="#f3e8ff" font-size="13" font-weight="800">ANNUAL FINANCIAL METRICS &amp; PEAK MONTH ANALYTICS ENGINE</text>
+      <text x="890" y="24" fill="#d8b4fe" font-size="11.5" font-weight="700">FINANCIAL YEAR 2026</text>
+
+      <!-- Card 1: Peak Sales -->
+      <g transform="translate(20, 36)">
+        <rect width="245" height="85" rx="6" fill="#14532d" stroke="#22c55e" stroke-width="1"/>
+        <text x="14" y="22" fill="#bbf7d0" font-size="10" font-weight="800">🔥 HIGHEST SELLING MONTH</text>
+        <text x="14" y="46" fill="#ffffff" font-size="16" font-weight="900">September 2026</text>
+        <text x="14" y="66" fill="#86efac" font-size="14" font-weight="800">₹2,60,000.00</text>
+        <text x="14" y="80" fill="#dcfce7" font-size="9.5">Peak outward customer turnover</text>
+      </g>
+
+      <!-- Card 2: Peak Purchases -->
+      <g transform="translate(280, 36)">
+        <rect width="245" height="85" rx="6" fill="#7c2d12" stroke="#f97316" stroke-width="1"/>
+        <text x="14" y="22" fill="#fed7aa" font-size="10" font-weight="800">📦 HIGHEST PURCHASE MONTH</text>
+        <text x="14" y="46" fill="#ffffff" font-size="16" font-weight="900">October 2026</text>
+        <text x="14" y="66" fill="#fdba74" font-size="14" font-weight="800">₹1,50,000.00</text>
+        <text x="14" y="80" fill="#ffedd5" font-size="9.5">Peak inward vendor procurement</text>
+      </g>
+
+      <!-- Card 3: Most Profitable -->
+      <g transform="translate(540, 36)">
+        <rect width="245" height="85" rx="6" fill="#1e3a8a" stroke="#3b82f6" stroke-width="1"/>
+        <text x="14" y="22" fill="#bfdbfe" font-size="10" font-weight="800">💎 BEST PROFIT MONTH</text>
+        <text x="14" y="46" fill="#ffffff" font-size="16" font-weight="900">September 2026</text>
+        <text x="14" y="66" fill="#93c5fd" font-size="14" font-weight="800">₹1,40,000.00</text>
+        <text x="14" y="80" fill="#dbeafe" font-size="9.5">Highest bottom-line net profit</text>
+      </g>
+
+      <!-- Card 4: Annual Ratio -->
+      <g transform="translate(800, 36)">
+        <rect width="260" height="85" rx="6" fill="#581c87" stroke="#c084fc" stroke-width="1"/>
+        <text x="14" y="22" fill="#f3e8ff" font-size="10" font-weight="800">📊 ANNUAL PROFIT RATIO</text>
+        <text x="14" y="46" fill="#ffffff" font-size="16" font-weight="900">Net Margin: 42.4%</text>
+        <text x="14" y="66" fill="#e9d5ff" font-size="14" font-weight="800">Gross Margin: 45.6%</text>
+        <text x="14" y="80" fill="#f5d0fe" font-size="9.5">Blended Annual Margin on ₹4.59L Sales</text>
+      </g>
+
+      <!-- Bottom Mini-Grid: 12-Month Trends Engine -->
+      <g transform="translate(20, 130)">
+        <rect width="1040" height="70" rx="6" fill="#1f1138" stroke="#6b21a8" stroke-width="1"/>
+        <text x="16" y="22" fill="#e9d5ff" font-size="11" font-weight="700">12-Month Financial Comparison Grid (Automated Ledger Aggregator)</text>
+        <text x="16" y="42" fill="#cbd5e1" font-size="10.5">Jan • Feb • Mar • Apr • May • Jun • Jul • Aug • <tspan fill="#4ade80" font-weight="bold">Sep (🔥 Peak Sales)</tspan> • <tspan fill="#fb923c" font-weight="bold">Oct (📦 Peak Purchases)</tspan> • Nov • Dec</text>
+        <text x="16" y="58" fill="#94a3b8" font-size="10">Computes: Turnover (₹) | COGS (₹) | Gross Profit &amp; % | Operating Overheads (₹) | Net Bottom-Line Profit &amp; Margin %</text>
+      </g>
+    </g>
+  </g>
+</svg>
+

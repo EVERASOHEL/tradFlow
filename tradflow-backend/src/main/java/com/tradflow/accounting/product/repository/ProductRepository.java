@@ -15,7 +15,7 @@ import java.util.UUID;
 @Repository
 public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpecificationExecutor<Product> {
 
-    @Query("SELECT p FROM Product p WHERE (p.company.id = :companyId OR p.company IS NULL) AND p.active = true")
+    @Query("SELECT p FROM Product p WHERE p.company.id = :companyId AND p.active = true")
     Page<Product> findAccessibleByCompany(@Param("companyId") UUID companyId, Pageable pageable);
 
     @Query("SELECT p FROM Product p WHERE p.company IS NULL AND p.active = true")

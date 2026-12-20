@@ -64,6 +64,17 @@ public class PurchaseController {
         return CommonResponse.created(purchaseService.create(request, user), "Purchase invoice created successfully");
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('PURCHASE_UPDATE') or hasAuthority('PURCHASE_CREATE') or hasRole('ADMIN')")
+    public ResponseEntity<ResultJson<PurchaseResponse>> update(
+            @PathVariable UUID id,
+            @Valid @RequestBody PurchaseRequest request,
+            Authentication authentication
+    ) {
+        User user = resolveUser(authentication);
+        return CommonResponse.getData(purchaseService.update(id, request, user), "Purchase invoice updated successfully and stock adjusted");
+    }
+
     @GetMapping("/supplier-summary")
     @PreAuthorize("hasAuthority('PURCHASE_VIEW') or hasRole('ADMIN')")
     public ResponseEntity<ResultJson<List<SupplierPurchaseSummary>>> getSupplierSummaries(

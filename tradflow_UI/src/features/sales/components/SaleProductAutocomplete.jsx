@@ -23,7 +23,13 @@ export default function SaleProductAutocomplete({
   const [query, setQuery] = useState(formatProductDisplay(selectedProduct));
   const [isOpen, setIsOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(0);
-  const [coords, setCoords] = useState({ top: 0, left: 0, width: 440, openUpwards: false });
+  const [coords, setCoords] = useState({
+    top: 0,
+    left: 0,
+    width: 440,
+    openUpwards: false,
+    maxHeight: 280,
+  });
 
   const wrapperRef = useRef(null);
   const inputRef = useRef(null);
@@ -64,22 +70,30 @@ export default function SaleProductAutocomplete({
   const updatePosition = () => {
     if (inputRef.current) {
       const rect = inputRef.current.getBoundingClientRect();
-      const dropdownHeight = 290;
       const spaceBelow = window.innerHeight - rect.bottom;
-      const openUpwards = spaceBelow < dropdownHeight && rect.top > dropdownHeight;
+      const spaceAbove = rect.top;
 
-      const desiredWidth = Math.max(rect.width, 420);
+      // Prefer opening downwards directly below the input.
+      // Only open upwards if space below is really tight (< 180px) and there's more room above.
+      const openUpwards = spaceBelow < 180 && spaceAbove > spaceBelow;
+
+      const desiredWidth = Math.max(rect.width, 440);
       let left = rect.left;
       if (left + desiredWidth > window.innerWidth - 16) {
         left = window.innerWidth - desiredWidth - 16;
       }
       if (left < 12) left = 12;
 
+      const maxHeight = openUpwards
+        ? Math.min(280, Math.max(120, spaceAbove - 16))
+        : Math.min(280, Math.max(120, spaceBelow - 16));
+
       setCoords({
-        top: openUpwards ? rect.top - dropdownHeight - 4 : rect.bottom + 4,
+        top: openUpwards ? rect.top - 4 : rect.bottom + 4,
         left,
         width: desiredWidth,
         openUpwards,
+        maxHeight,
       });
     }
   };
@@ -218,12 +232,14 @@ export default function SaleProductAutocomplete({
         createPortal(
           <div
             ref={dropdownRef}
-            className="sale-product-autocomplete-portal"
+            className={`sale-product-autocomplete-portal ${coords.openUpwards ? "open-upwards" : "open-downwards"}`}
             style={{
               position: "fixed",
               top: coords.top,
               left: coords.left,
               width: coords.width,
+              maxHeight: coords.maxHeight,
+              transform: coords.openUpwards ? "translateY(-100%)" : "none",
               zIndex: 999999,
             }}
           >
@@ -247,7 +263,7 @@ export default function SaleProductAutocomplete({
                   return (
                     <li
                       key={p.id}
-                      className={`sale-product-autocomplete-item ${
+                      className={`sale-product-autocomplete-item sale-product-autocomplete-item--single-line ${
                         idx === highlightIndex ? "highlighted" : ""
                       } ${isSelected ? "selected" : ""}`}
                       onMouseDown={(e) => {
@@ -256,44 +272,23 @@ export default function SaleProductAutocomplete({
                       }}
                       onMouseEnter={() => setHighlightIndex(idx)}
                     >
-                      <div className="sale-product-autocomplete-item-row1">
-                        <span className="sale-product-code-badge">{code}</span>
-                        <strong className="sale-product-name">{p.productName || p.name}</strong>
-                      </div>
+                      <strong className="sale-product-name-single" title={p.productName || p.name}>
+                        {p.productName || p.name}
+                      </strong>
 
-                      <div className="sale-product-autocomplete-item-row2">
-                        {/* Stock Status Badge */}
-                        <span
-                          className={`sale-product-stock-badge ${
-                            stock <= 0
-                              ? "stock-badge--out"
-                              : stock <= 10
-                              ? "stock-badge--low"
-                              : "stock-badge--ok"
-                          }`}
-                        >
-                          {stock <= 0
-                            ? "🚫 Out of Stock (0)"
+                      <span
+                        className={`sale-product-stock-badge ${
+                          stock <= 0
+                            ? "stock-badge--out"
                             : stock <= 10
-                            ? `⚠️ Low Stock (${stock} PCS)`
-                            : `📦 Available: ${stock} PCS`}
-                        </span>
-
-                        <span className="sale-product-price-badge">
-                          Selling: ₹
-                          {sellingRate.toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
-                        </span>
-
-                        {p.brand && (
-                          <span className="sale-product-brand-tag">🏢 {p.brand}</span>
-                        )}
-                        {p.category && (
-                          <span className="sale-product-cat-tag">🏷️ {p.category}</span>
-                        )}
-                      </div>
+                            ? "stock-badge--low"
+                            : "stock-badge--ok"
+                        }`}
+                      >
+                        {stock <= 0
+                          ? "Out of Stock (0)"
+                          : `Available: ${stock} PCS`}
+                      </span>
                     </li>
                   );
                 })

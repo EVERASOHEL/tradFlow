@@ -44,6 +44,7 @@ public class ImportController {
             @RequestParam UUID companyId,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String shipmentMode,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -51,7 +52,7 @@ public class ImportController {
     ) {
         Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        return CommonResponse.getData(importService.getPage(companyId, search, status, pageable));
+        return CommonResponse.getData(importService.getPage(companyId, search, status, shipmentMode, pageable));
     }
 
     @GetMapping("/{id}")

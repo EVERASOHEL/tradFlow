@@ -3,6 +3,7 @@ import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
 import { useGetSubcategoriesQuery } from "../productsApi";
 import Packaging3DViewer from "./Packaging3DViewer";
+import "../products.css";
 
 export default function ProductDialog({
   draft,
@@ -18,7 +19,6 @@ export default function ProductDialog({
 }) {
   const isEditing = Boolean(draft?.id);
   const [activeTab, setActiveTab] = useState("general");
-  const [isGlobal, setIsGlobal] = useState(draft?.isGlobal ?? (!activeCompany && isAdmin));
   const [selectedCategoryId, setSelectedCategoryId] = useState(draft?.categoryId || "");
 
   const existingSpecs = draft?.specifications || {};
@@ -58,9 +58,9 @@ export default function ProductDialog({
   const { data: subcategories = [] } = useGetSubcategoriesQuery(
     {
       categoryId: selectedCategoryId,
-      companyId: isGlobal ? undefined : activeCompany?.id,
+      companyId: activeCompany?.id,
     },
-    { skip: !selectedCategoryId }
+    { skip: !selectedCategoryId || !activeCompany?.id }
   );
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function ProductDialog({
     };
 
     const payload = {
-      companyId: isGlobal ? null : (activeCompany?.id || null),
+      companyId: activeCompany?.id || null,
       productCode: values.productCode?.trim(),
       productName: values.productName?.trim(),
       categoryId: values.categoryId || null,
@@ -180,26 +180,6 @@ export default function ProductDialog({
           <ErrorMessage style={{ marginBottom: "14px" }}>
             {error?.data?.message || error?.error || "Unable to save product."}
           </ErrorMessage>
-        )}
-
-        {isAdmin && !isEditing && (
-          <div className="global-master-banner" style={{ marginBottom: "12px" }}>
-            <div>
-              <label className="product-checkbox-label" style={{ color: "#5b21b6" }}>
-                <input
-                  type="checkbox"
-                  checked={isGlobal}
-                  onChange={(e) => setIsGlobal(e.target.checked)}
-                />
-                <strong>Save as Global Master</strong>
-              </label>
-              <span className="banner-text">
-                {isGlobal
-                  ? "Accessible across all companies in TradeFlow."
-                  : `Exclusive to ${activeCompany?.companyName || "the active company"}.`}
-              </span>
-            </div>
-          </div>
         )}
 
         {/* Dialog Tab Navigation */}

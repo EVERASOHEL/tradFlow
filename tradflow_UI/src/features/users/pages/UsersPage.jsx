@@ -215,6 +215,7 @@ export default function UsersPage() {
                   <th>User</th>
                   <th>Username</th>
                   <th>Role</th>
+                  <th>Assigned Companies</th>
                   <th>Permissions</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -224,6 +225,7 @@ export default function UsersPage() {
                 {filtered.map((user, idx) => {
                   const role = resolveRole(user, roles);
                   const pc   = permissionCount(user, role);
+                  const userCompanies = Array.isArray(user.companies) ? user.companies : [];
                   return (
                     <tr key={user.id}>
                       <td className="col-serial">{idx + 1}</td>
@@ -246,6 +248,36 @@ export default function UsersPage() {
                         <span className={roleBadgeClass(role)}>
                           {role?.name || role?.code || "No role"}
                         </span>
+                      </td>
+
+                      <td>
+                        {role?.code?.toUpperCase() === "ADMIN" ? (
+                          <span style={{ fontSize: "0.72rem", fontWeight: 600, color: "#059669", background: "#ecfdf5", padding: "2px 7px", borderRadius: "99px", border: "1px solid #a7f3d0" }}>
+                            All Companies
+                          </span>
+                        ) : userCompanies.length === 0 ? (
+                          <span style={{ fontSize: "0.72rem", color: "#94a3b8" }}>None assigned</span>
+                        ) : (
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", maxWidth: "220px" }}>
+                            {userCompanies.map((c) => (
+                              <span
+                                key={c.id}
+                                title={c.companyName}
+                                style={{
+                                  fontSize: "0.68rem",
+                                  fontWeight: 600,
+                                  background: c.isDefault ? "#eff6ff" : "#f1f5f9",
+                                  color: c.isDefault ? "#1d4ed8" : "#334155",
+                                  border: c.isDefault ? "1px solid #bfdbfe" : "1px solid #cbd5e1",
+                                  padding: "1px 6px",
+                                  borderRadius: "4px",
+                                }}
+                              >
+                                {c.companyCode}{c.isDefault ? " ★" : ""}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
 
                       <td>

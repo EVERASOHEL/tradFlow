@@ -34,6 +34,7 @@ export const authApi = createApi({
               fullName: data.fullName,
               roles: Array.isArray(data.roles) ? data.roles : [],
               permissions: Array.isArray(data.permissions) ? data.permissions : [],
+              companies: Array.isArray(data.companies) ? data.companies : [],
             },
             token: data.accessToken,
             refreshToken: data.refreshToken,
@@ -47,9 +48,22 @@ export const authApi = createApi({
       query: () => API_ENDPOINTS.auth.me,
       providesTags: ["CurrentUser"],
       async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
-        const { data: response } = await queryFulfilled;
-        const payload = unwrapApiEnvelope(response);
-        dispatch(setCurrentUser(payload));
+        try {
+          const { data: response } = await queryFulfilled;
+          const data = unwrapApiEnvelope(response);
+          dispatch(
+            setCurrentUser({
+              id: data.userId ?? data.id,
+              username: data.username,
+              fullName: data.fullName,
+              roles: Array.isArray(data.roles) ? data.roles : [],
+              permissions: Array.isArray(data.permissions) ? data.permissions : [],
+              companies: Array.isArray(data.companies) ? data.companies : [],
+            })
+          );
+        } catch {
+          // Handled by baseQueryWithReauth on 401
+        }
       },
     }),
 

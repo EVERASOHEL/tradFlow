@@ -12,7 +12,7 @@ import java.util.UUID;
 @Repository
 public interface UnitRepository extends JpaRepository<Unit, UUID> {
 
-    @Query("SELECT u FROM Unit u WHERE (u.company.id = :companyId OR u.company IS NULL) AND u.active = true ORDER BY u.name ASC")
+    @Query("SELECT u FROM Unit u WHERE u.company.id = :companyId AND u.active = true ORDER BY u.name ASC")
     List<Unit> findAccessibleByCompany(@Param("companyId") UUID companyId);
 
     List<Unit> findByCompanyIsNullAndActiveTrueOrderByNameAsc();

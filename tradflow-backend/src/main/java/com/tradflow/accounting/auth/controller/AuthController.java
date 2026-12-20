@@ -11,6 +11,7 @@ import com.tradflow.accounting.security.authorization.AuthorizationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,8 +25,6 @@ public class AuthController {
     private final AuthService authService;
     private final AuthorizationService authorizationService;
 
-//    http://localhost:8888/swagger-ui/index.html#/auth-controller/login
-
     @PostMapping("/login")
     public ResponseEntity<ResultJson<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         LoginResponse response = authService.login(request);
@@ -36,6 +35,11 @@ public class AuthController {
     public ResponseEntity<ResultJson<LoginResponse>> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         LoginResponse response = authService.refresh(request.getRefreshToken());
         return CommonResponse.getData(response, "Token refreshed");
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<ResultJson<LoginResponse>> me() {
+        return CommonResponse.getData(authService.getCurrentUser(authorizationService.getCurrentUserId()));
     }
 
     @PostMapping("/change-password")

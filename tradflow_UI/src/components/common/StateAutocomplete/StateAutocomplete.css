@@ -1,0 +1,137 @@
+.state-autocomplete-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.state-autocomplete-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.state-autocomplete-input {
+  width: 100%;
+  padding: 0.5rem 2.2rem 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background-color: #ffffff;
+  color: #1e293b;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.state-autocomplete-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.state-autocomplete-clear-btn {
+  position: absolute;
+  right: 1.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 2px 4px;
+  line-height: 1;
+}
+
+.state-autocomplete-clear-btn:hover {
+  color: #ef4444;
+}
+
+.state-autocomplete-chevron {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 0.65rem;
+  color: #64748b;
+  transition: transform 0.2s ease;
+}
+
+.state-autocomplete-chevron.open {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.state-autocomplete-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  z-index: 9999;
+  list-style: none;
+  padding: 4px 0;
+  margin: 0;
+}
+
+.state-autocomplete-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: #334155;
+  transition: background 0.12s ease;
+}
+
+.state-autocomplete-item:hover,
+.state-autocomplete-item.highlighted {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.state-autocomplete-item.selected {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.state-item-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.state-code-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  background-color: #e2e8f0;
+  color: #334155;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 4px;
+  font-family: monospace;
+}
+
+.state-autocomplete-item.selected .state-code-pill {
+  background-color: #bfdbfe;
+  color: #1e40af;
+}
+
+.state-type-badge {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.state-autocomplete-empty {
+  padding: 8px 12px;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  text-align: center;
+}
+

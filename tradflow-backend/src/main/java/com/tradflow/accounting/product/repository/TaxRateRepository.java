@@ -12,7 +12,7 @@ import java.util.UUID;
 @Repository
 public interface TaxRateRepository extends JpaRepository<TaxRate, UUID> {
 
-    @Query("SELECT t FROM TaxRate t WHERE (t.company.id = :companyId OR t.company IS NULL) AND t.active = true ORDER BY t.gstRate ASC")
+    @Query("SELECT t FROM TaxRate t WHERE t.company.id = :companyId AND t.active = true ORDER BY t.gstRate ASC")
     List<TaxRate> findAccessibleByCompany(@Param("companyId") UUID companyId);
 
     List<TaxRate> findByCompanyIsNullAndActiveTrueOrderByGstRateAsc();

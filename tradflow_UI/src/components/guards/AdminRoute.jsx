@@ -1,29 +1,18 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
-import { ROUTES } from "../../constants/route.constants";
-
-function normalizeRoleName(role) {
-  if (!role) {
-    return "";
-  }
-
-  if (typeof role === "object") {
-    return String(role.code ?? role.name ?? role.role ?? "");
-  }
-
-  return String(role);
-}
+import { usePermissions } from "../../hooks/usePermissions";
+import Loader from "../common/Loader/Loader";
 
 export default function AdminRoute() {
   const { user } = useAuth();
-  const roles = Array.isArray(user?.roles) ? user.roles : [];
-  const isAdmin = roles.some((role) => {
-    const roleName = normalizeRoleName(role).toUpperCase();
-    return roleName === "ADMIN" || roleName.includes("ADMIN");
-  });
+  const { isAdmin, getFirstPermittedRoute } = usePermissions();
+
+  if (!user) {
+    return <Loader variant="wave" label="Verifying administrator access..." />;
+  }
 
   if (!isAdmin) {
-    return <Navigate to={ROUTES.DASHBOARD} replace />;
+    return <Navigate to={getFirstPermittedRoute()} replace />;
   }
 
   return <Outlet />;

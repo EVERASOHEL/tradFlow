@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
+import { usePermissions } from "../../../hooks/usePermissions";
 import {
   useGetPartiesQuery,
   useTogglePartyActiveMutation,
@@ -9,29 +11,43 @@ import {
 } from "../../purchases/purchasesApi";
 import { ROUTES } from "../../../constants/route.constants";
 import PartyDialog from "../components/PartyDialog";
+import Loader from "../../../components/common/Loader/Loader";
 import "./parties.css";
 
 export default function PartiesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isAdmin, hasPermission } = usePermissions();
+  const canManageParties = isAdmin || hasPermission("PARTY_MANAGE");
   const activeCompany = useSelector((state) => state.company?.activeCompany);
-  const isAdmin = Array.isArray(user?.roles)
-    ? user.roles.some((r) => String(r?.code || r?.name || r).toUpperCase().includes("ADMIN"))
-    : false;
 
   const [activeTab, setActiveTab] = useState("ALL"); // ALL | CHINA_SUPPLIERS | DOMESTIC_SUPPLIERS
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL"); // ALL | ACTIVE | INACTIVE
   const [viewMode, setViewMode] = useState("TABLE"); // TABLE | CARDS
   const [copiedId, setCopiedId] = useState(null);
+  const [hoverTooltip, setHoverTooltip] = useState(null);
+
+  const showFullTooltipIfTruncated = (e, fullText) => {
+    if (!fullText) return;
+    const el = e.currentTarget;
+    if (el.scrollWidth > el.clientWidth) {
+      const rect = el.getBoundingClientRect();
+      setHoverTooltip({
+        text: fullText,
+        top: rect.bottom + 6,
+        left: Math.min(rect.left, window.innerWidth - 380),
+      });
+    }
+  };
 
   // Sorting
   const [sortField, setSortField] = useState("id");
   const [sortAsc, setSortAsc] = useState(true);
 
-  // Pagination (Default 10 rows per page)
+  // Pagination (Default 25 rows per page)
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(25);
 
   // Dropdown states
   const [openActionMenuId, setOpenActionMenuId] = useState(null);
@@ -44,10 +60,12 @@ export default function PartiesPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedParty, setSelectedParty] = useState(null);
   const [defaultPartyType, setDefaultPartyType] = useState("SUPPLIER");
+  const [defaultCountryPreset, setDefaultCountryPreset] = useState("CN");
   const [actionError, setActionError] = useState("");
 
   const { data: allParties = [], isLoading, refetch } = useGetPartiesQuery(
-    { companyId: activeCompany?.id, type: "SUPPLIER" }
+    { companyId: activeCompany?.id, type: "ALL" },
+    { skip: !activeCompany?.id }
   );
 
   const [togglePartyActive, { isLoading: isToggling }] = useTogglePartyActiveMutation();
@@ -67,40 +85,43 @@ export default function PartiesPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Filter specifically for Suppliers (China OEM & Domestic)
-  const suppliersOnly = useMemo(() => {
-    return allParties.filter((p) => p.partyType === "SUPPLIER" || !p.partyType || p.partyType !== "CUSTOMER");
-  }, [allParties]);
-
-  // Metrics
+  // Counts and Categorization
+  const customersCount = useMemo(
+    () => allParties.filter((p) => p.partyType === "CUSTOMER").length,
+    [allParties]
+  );
   const chinaSuppliersCount = useMemo(
     () =>
-      suppliersOnly.filter(
-        (p) => p.country === "China" || p.currencyCode === "CNY"
+      allParties.filter(
+        (p) => (p.partyType === "SUPPLIER" || !p.partyType) && (p.country === "China" || p.currencyCode === "CNY")
       ).length,
-    [suppliersOnly]
+    [allParties]
   );
   const domesticSuppliersCount = useMemo(
     () =>
-      suppliersOnly.filter(
-        (p) => p.country !== "China" && p.currencyCode !== "CNY"
+      allParties.filter(
+        (p) => (p.partyType === "SUPPLIER" || !p.partyType) && p.country !== "China" && p.currencyCode !== "CNY"
       ).length,
-    [suppliersOnly]
+    [allParties]
   );
   const activeCount = useMemo(
-    () => suppliersOnly.filter((p) => p.active !== false).length,
-    [suppliersOnly]
+    () => allParties.filter((p) => p.active !== false).length,
+    [allParties]
   );
 
   // Filtered and Sorted Parties
   const filteredParties = useMemo(() => {
-    let result = suppliersOnly.filter((party) => {
+    let result = allParties.filter((party) => {
       // Tab filter
-      if (activeTab === "CHINA_SUPPLIERS") {
+      if (activeTab === "CUSTOMERS") {
+        if (party.partyType !== "CUSTOMER") return false;
+      } else if (activeTab === "CHINA_SUPPLIERS") {
+        if (party.partyType === "CUSTOMER") return false;
         if (party.country !== "China" && party.currencyCode !== "CNY") {
           return false;
         }
       } else if (activeTab === "DOMESTIC_SUPPLIERS") {
+        if (party.partyType === "CUSTOMER") return false;
         if (party.country === "China" || party.currencyCode === "CNY") {
           return false;
         }
@@ -147,7 +168,7 @@ export default function PartiesPage() {
     });
 
     return result;
-  }, [suppliersOnly, activeTab, statusFilter, searchTerm, sortField, sortAsc]);
+  }, [allParties, activeTab, statusFilter, searchTerm, sortField, sortAsc]);
 
   // Paginated records (Default 10 rows per page)
   const totalItems = filteredParties.length;
@@ -170,9 +191,10 @@ export default function PartiesPage() {
     }
   };
 
-  const handleOpenAddSpecific = (countryPreset) => {
+  const handleOpenAddSpecific = (partyType = "SUPPLIER", countryPreset = "IN") => {
     setSelectedParty(null);
-    setDefaultPartyType("SUPPLIER");
+    setDefaultPartyType(partyType);
+    setDefaultCountryPreset(countryPreset);
     setAddDropdownOpen(false);
     setDialogOpen(true);
   };
@@ -185,7 +207,7 @@ export default function PartiesPage() {
   };
 
   const handleToggleActive = async (party) => {
-    if (!isAdmin) return;
+    if (!canManageParties) return;
     try {
       setActionError("");
       setOpenActionMenuId(null);
@@ -196,7 +218,7 @@ export default function PartiesPage() {
   };
 
   const handleDelete = async (party) => {
-    if (!isAdmin) return;
+    if (!canManageParties) return;
     if (!window.confirm(`Are you sure you want to delete ${party.partyName}?`)) {
       return;
     }
@@ -230,27 +252,23 @@ export default function PartiesPage() {
       {/* 1. TOP COMPACT HEADER */}
       <div className="parties-page__header">
         <div className="parties-header-left">
-          <div className="parties-header-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M2 20h20"/>
-              <path d="M6 20V10l6 4V10l6 4v6"/>
-            </svg>
+          <div className="parties-header-icon" style={{ background: "linear-gradient(135deg, #1e40af 0%, #3b82f6 100%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "8px", width: "36px", height: "36px" }}>
+            <span style={{ fontSize: "1.1rem" }}>👥</span>
           </div>
           <div className="parties-header-text">
             <div className="parties-breadcrumb-mini">
               <span>Workspace</span>
               <span className="crumb-sep">/</span>
-              <span className="crumb-active">Suppliers &amp; Factories</span>
+              <span className="crumb-active">Parties &amp; Ledgers (Customers &amp; Suppliers)</span>
             </div>
-            <h1 className="parties-title">Suppliers &amp; Factories</h1>
+            <h1 className="parties-title">Parties &amp; Ledgers Directory</h1>
           </div>
         </div>
 
         <div className="parties-actions">
           <div className="parties-quick-stat-badge">
             <span className="stat-dot-live">●</span>
-            <span>{suppliersOnly.length} Suppliers Listed</span>
-            <span className="stat-sub">({activeCount} Active)</span>
+            <span>{allParties.length} Parties ({customersCount} Customers, {chinaSuppliersCount + domesticSuppliersCount} Suppliers)</span>
           </div>
 
           <div className="btn-new-party-wrap">
@@ -258,11 +276,11 @@ export default function PartiesPage() {
               type="button"
               className="btn-new-party-main"
               onClick={() => setAddDropdownOpen((prev) => !prev)}
-              disabled={!isAdmin}
-              title={!isAdmin ? "Only Admin can create suppliers" : "Add new supplier"}
+              disabled={!canManageParties}
+              title={!canManageParties ? "PARTY_MANAGE permission required to create parties" : "Add new party"}
             >
               <span className="btn-plus-symbol">＋</span>
-              <span>New Supplier</span>
+              <span>New Party</span>
               <span className="btn-dropdown-arrow">{addDropdownOpen ? "▲" : "▼"}</span>
             </button>
             {addDropdownOpen && (
@@ -270,7 +288,15 @@ export default function PartiesPage() {
                 <button
                   type="button"
                   className="party-add-dropdown-item"
-                  onClick={() => handleOpenAddSpecific("CN")}
+                  onClick={() => handleOpenAddSpecific("CUSTOMER", "IN")}
+                >
+                  <span className="dropdown-item-icon">👤</span>
+                  <span>+ Customer / Buyer (Client)</span>
+                </button>
+                <button
+                  type="button"
+                  className="party-add-dropdown-item"
+                  onClick={() => handleOpenAddSpecific("SUPPLIER", "CN")}
                 >
                   <span className="dropdown-item-icon">🇨🇳</span>
                   <span>+ China Factory (CNY)</span>
@@ -278,7 +304,7 @@ export default function PartiesPage() {
                 <button
                   type="button"
                   className="party-add-dropdown-item"
-                  onClick={() => handleOpenAddSpecific("IN")}
+                  onClick={() => handleOpenAddSpecific("SUPPLIER", "IN")}
                 >
                   <span className="dropdown-item-icon">🇮🇳</span>
                   <span>+ Domestic Vendor (INR)</span>
@@ -289,8 +315,36 @@ export default function PartiesPage() {
         </div>
       </div>
 
-      {/* 2. COMPACT KPI SUMMARY TILES (3 Focused Supplier Tiles) */}
-      <div className="parties-metric-cards-grid parties-metric-cards-grid--3">
+      {/* 2. COMPACT KPI SUMMARY TILES (4-Column Single Row) */}
+      <div className="parties-metric-cards-grid">
+        {/* Customers / Buyers */}
+        <div
+          className={`kpi-card ${activeTab === "CUSTOMERS" ? "kpi-card--active" : ""}`}
+          onClick={() => {
+            setActiveTab("CUSTOMERS");
+            setCurrentPage(1);
+          }}
+          title="Filter Registered Customers (Buyers)"
+          style={{ cursor: "pointer" }}
+        >
+          <div className="kpi-card-left">
+            <div className="kpi-card-icon-wrap" style={{ background: "#eff6ff", color: "#1d4ed8" }}>
+              <span>👤</span>
+            </div>
+            <div className="kpi-card-content">
+              <div className="kpi-card-label-row">
+                <span className="kpi-card-title" style={{ color: "#1d4ed8" }}>CUSTOMERS &amp; BUYERS</span>
+                <span className="kpi-badge-pill" style={{ background: "#dbeafe", color: "#1e40af" }}>Debtors</span>
+              </div>
+              <div className="kpi-card-value-row">
+                <span className="kpi-card-number">{customersCount}</span>
+                <span className="kpi-card-sub">Trade Clients</span>
+              </div>
+            </div>
+          </div>
+          <span className="kpi-arrow">→</span>
+        </div>
+
         {/* China Factory Hub */}
         <div
           className={`kpi-card ${activeTab === "CHINA_SUPPLIERS" ? "kpi-card--active" : ""}`}
@@ -299,6 +353,7 @@ export default function PartiesPage() {
             setCurrentPage(1);
           }}
           title="Filter CNC China Factories"
+          style={{ cursor: "pointer" }}
         >
           <div className="kpi-card-left">
             <div className="kpi-card-icon-wrap kpi-icon--blue">
@@ -326,6 +381,7 @@ export default function PartiesPage() {
             setCurrentPage(1);
           }}
           title="Filter Domestic Suppliers"
+          style={{ cursor: "pointer" }}
         >
           <div className="kpi-card-left">
             <div className="kpi-card-icon-wrap kpi-icon--green">
@@ -345,14 +401,15 @@ export default function PartiesPage() {
           <span className="kpi-arrow">→</span>
         </div>
 
-        {/* Total Suppliers */}
+        {/* Total Parties */}
         <div
           className={`kpi-card ${activeTab === "ALL" ? "kpi-card--active" : ""}`}
           onClick={() => {
             setActiveTab("ALL");
             setCurrentPage(1);
           }}
-          title="View All Suppliers"
+          title="View All Parties"
+          style={{ cursor: "pointer" }}
         >
           <div className="kpi-card-left">
             <div className="kpi-card-icon-wrap kpi-icon--cyan">
@@ -360,12 +417,12 @@ export default function PartiesPage() {
             </div>
             <div className="kpi-card-content">
               <div className="kpi-card-label-row">
-                <span className="kpi-card-title title--cyan">TOTAL SUPPLIERS</span>
+                <span className="kpi-card-title title--cyan">TOTAL PARTIES</span>
                 <span className="kpi-badge-pill pill--live">● Live</span>
               </div>
               <div className="kpi-card-value-row">
-                <span className="kpi-card-number">{suppliersOnly.length}</span>
-                <span className="kpi-card-sub">Vendor Network</span>
+                <span className="kpi-card-number">{allParties.length}</span>
+                <span className="kpi-card-sub">All Accounts</span>
               </div>
             </div>
           </div>
@@ -384,6 +441,18 @@ export default function PartiesPage() {
         <div className="parties-tab-pills">
           <button
             type="button"
+            className={`tab-nav-btn ${activeTab === "CUSTOMERS" ? "tab-nav-btn--active" : ""}`}
+            onClick={() => {
+              setActiveTab("CUSTOMERS");
+              setCurrentPage(1);
+            }}
+          >
+            <span className="tab-btn-icon">👤</span>
+            <span>Customers</span>
+            <span className="tab-nav-chip">{customersCount}</span>
+          </button>
+          <button
+            type="button"
             className={`tab-nav-btn ${activeTab === "CHINA_SUPPLIERS" ? "tab-nav-btn--active" : ""}`}
             onClick={() => {
               setActiveTab("CHINA_SUPPLIERS");
@@ -391,7 +460,7 @@ export default function PartiesPage() {
             }}
           >
             <span className="tab-btn-icon">🇨🇳</span>
-            <span>CNC China Factories</span>
+            <span>China Factories</span>
             <span className="tab-nav-chip">{chinaSuppliersCount}</span>
           </button>
           <button
@@ -403,7 +472,7 @@ export default function PartiesPage() {
             }}
           >
             <span className="tab-btn-icon">🇮🇳</span>
-            <span>Domestic Vendors</span>
+            <span>Domestic</span>
             <span className="tab-nav-chip">{domesticSuppliersCount}</span>
           </button>
           <button
@@ -415,8 +484,8 @@ export default function PartiesPage() {
             }}
           >
             <span className="tab-btn-icon">🌐</span>
-            <span>All Suppliers</span>
-            <span className="tab-nav-chip">{suppliersOnly.length}</span>
+            <span>All Parties</span>
+            <span className="tab-nav-chip">{allParties.length}</span>
           </button>
         </div>
 
@@ -431,7 +500,7 @@ export default function PartiesPage() {
             <input
               type="text"
               className="toolbar-search-input"
-              placeholder="Search supplier, contact, phone, GST..."
+              placeholder="Search party, phone, GST..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
@@ -494,7 +563,8 @@ export default function PartiesPage() {
         </div>
       </div>
 
-      {/* 4. CONTENT VIEW (HIGH-DENSITY TABLE OR COMPACT CARDS) */}
+      {/* 4. CONTENT VIEW + INTEGRATED PAGINATION SHELL */}
+      <div className="parties-table-shell">
       {viewMode === "TABLE" ? (
         <div className="parties-table-card">
           <div className="parties-table-overflow">
@@ -505,10 +575,10 @@ export default function PartiesPage() {
                     # <span className="th-sort-icon">↕</span>
                   </th>
                   <th style={{ minWidth: "200px" }} className="sortable-th" onClick={() => handleSort("partyName")}>
-                    SUPPLIER &amp; ORIGIN <span className="th-sort-icon">↕</span>
+                    PARTY &amp; TYPE <span className="th-sort-icon">↕</span>
                   </th>
-                  <th style={{ width: "180px" }} className="sortable-th" onClick={() => handleSort("contactPerson")}>
-                    CONTACT &amp; REPS <span className="th-sort-icon">↕</span>
+                  <th style={{ width: "160px" }} className="sortable-th" onClick={() => handleSort("contactPerson")}>
+                    REPRESENTATIVE <span className="th-sort-icon">↕</span>
                   </th>
                   <th style={{ width: "90px", textAlign: "center" }} className="sortable-th" onClick={() => handleSort("country")}>
                     ORIGIN <span className="th-sort-icon">↕</span>
@@ -516,39 +586,31 @@ export default function PartiesPage() {
                   <th style={{ width: "70px", textAlign: "center" }} className="sortable-th" onClick={() => handleSort("currencyCode")}>
                     CURRENCY <span className="th-sort-icon">↕</span>
                   </th>
-                  <th style={{ width: "200px" }}>
-                    DIRECT CONNECT
+                  <th style={{ width: "120px" }}>
+                    ORDERS
                   </th>
                   <th style={{ width: "140px" }} className="sortable-th" onClick={() => handleSort("gstin")}>
                     TAX ID / GSTIN <span className="th-sort-icon">↕</span>
                   </th>
-                  <th style={{ width: "55px", textAlign: "center" }}>ACTIONS</th>
+                  <th style={{ width: "50px", textAlign: "center" }}>ACTIONS</th>
                 </tr>
               </thead>
               <tbody>
                 {isLoading ? (
-                  <tr>
-                    <td
-                      colSpan="8"
-                      style={{ textAlign: "center", padding: "3rem", color: "#64748b" }}
-                    >
-                      Loading supplier network...
-                    </td>
-                  </tr>
+                  <Loader variant="rows" columns={8} rows={8} />
                 ) : paginatedParties.length === 0 ? (
                   <tr>
                     <td
                       colSpan="8"
                       style={{ textAlign: "center", padding: "3rem", color: "#64748b" }}
                     >
-                      No suppliers found matching your search.
+                      No parties found matching your criteria.
                     </td>
                   </tr>
                 ) : (
                   paginatedParties.map((party, index) => {
                     const isChina =
                       party.country === "China" || party.currencyCode === "CNY";
-                    const cleanPhone = formatCleanPhone(party.phone);
                     const rowIndex = (validCurrentPage - 1) * pageSize + index + 1;
 
                     return (
@@ -563,15 +625,31 @@ export default function PartiesPage() {
                         <td>
                           <div className="partner-profile-cell">
                             <div className="partner-avatar-badge">
-                              {isChina ? "🇨🇳" : "🇮🇳"}
+                              {party.partyType === "CUSTOMER" ? "👤" : isChina ? "🇨🇳" : "🇮🇳"}
                             </div>
-                            <span
-                              className="partner-title-text partner-title-clickable"
-                              title={party.address ? `${party.partyName} • ${party.address}` : party.partyName}
-                              onClick={() => setViewDrawerParty(party)}
-                            >
-                              {party.partyName}
-                            </span>
+                            <div className="partner-title-wrap">
+                              <span
+                                className="partner-title-text partner-title-clickable"
+                                title={party.partyName}
+                                onClick={() => setViewDrawerParty(party)}
+                                onMouseEnter={(e) => showFullTooltipIfTruncated(e, party.partyName)}
+                                onMouseLeave={() => setHoverTooltip(null)}
+                              >
+                                {party.partyName}
+                              </span>
+                              <span style={{ 
+                                fontSize: "0.65rem", 
+                                fontWeight: 700, 
+                                padding: "1px 6px", 
+                                borderRadius: "4px",
+                                flexShrink: 0,
+                                background: party.partyType === "CUSTOMER" ? "#eff6ff" : "#f1f5f9",
+                                color: party.partyType === "CUSTOMER" ? "#1d4ed8" : "#475569",
+                                border: party.partyType === "CUSTOMER" ? "1px solid #bfdbfe" : "1px solid #cbd5e1"
+                              }}>
+                                {party.partyType === "CUSTOMER" ? "Buyer / Client" : "Supplier"}
+                              </span>
+                            </div>
                             {party.active !== false ? (
                               <span className="status-green-dot" title="Active Supplier">●</span>
                             ) : (
@@ -580,23 +658,17 @@ export default function PartiesPage() {
                           </div>
                         </td>
 
-                        {/* Contact Person & Channels */}
+                        {/* Contact Representative (Contact number hidden from table) */}
                         <td>
                           <div className="contact-inline-cell">
-                            <span className="contact-name-line" title={party.contactPerson || "Sales Representative"}>
+                            <span
+                              className="contact-name-line"
+                              title={party.contactPerson || "Sales Representative"}
+                              onMouseEnter={(e) => showFullTooltipIfTruncated(e, party.contactPerson)}
+                              onMouseLeave={() => setHoverTooltip(null)}
+                            >
                               👤 {party.contactPerson || "Sales Rep"}
                             </span>
-                            {party.phone && (
-                              <a
-                                href={cleanPhone ? `https://wa.me/${cleanPhone}` : `tel:${party.phone}`}
-                                target={cleanPhone ? "_blank" : undefined}
-                                rel="noreferrer"
-                                className="contact-mini-chip chip--phone"
-                                title={`Call or WhatsApp: ${party.phone}`}
-                              >
-                                📞 {party.phone}
-                              </a>
-                            )}
                             {party.email && (
                               <a
                                 href={`mailto:${party.email}`}
@@ -635,44 +707,39 @@ export default function PartiesPage() {
                           </span>
                         </td>
 
-                        {/* Direct Connect & Orders */}
+                        {/* Direct Order Actions */}
                         <td>
-                          <div className="direct-connect-wrap">
-                            <a
-                              href={cleanPhone ? `https://wa.me/${cleanPhone}` : "#"}
-                              target={cleanPhone ? "_blank" : undefined}
-                              rel="noreferrer"
-                              className="direct-connect-btn connect--chat"
-                              title={party.phone ? `WhatsApp/WeChat: ${party.phone}` : "No phone"}
-                              onClick={(e) => { if (!cleanPhone) e.preventDefault(); }}
-                            >
-                              💬 Chat
-                            </a>
-                            <a
-                              href={party.phone ? `tel:${party.phone}` : "#"}
-                              className="direct-connect-btn connect--call"
-                              title={party.phone ? `Call: ${party.phone}` : "No phone"}
-                              onClick={(e) => { if (!party.phone) e.preventDefault(); }}
-                            >
-                              📞 Call
-                            </a>
-                            <button
-                              type="button"
-                              className="direct-connect-btn connect--order"
-                              title="Create Purchase Order"
-                              onClick={() => navigate(ROUTES.PURCHASES || "/purchases")}
-                            >
-                              <span>+ PO</span>
-                            </button>
-                            {isChina && (
+                          <div className="sourcing-actions-wrap">
+                            {party.partyType === "CUSTOMER" ? (
                               <button
                                 type="button"
-                                className="direct-connect-btn connect--import"
-                                title="Book China Import Shipment"
-                                onClick={() => navigate(ROUTES.IMPORTS || "/imports")}
+                                className="direct-connect-btn connect--sale"
+                                title="Create Sales Invoice"
+                                onClick={() => navigate(ROUTES.SALES || "/sales")}
                               >
-                                <span>🚢 Import</span>
+                                <span>+ Invoice</span>
                               </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  className="direct-connect-btn connect--order"
+                                  title="Create Purchase Order"
+                                  onClick={() => navigate(ROUTES.PURCHASES || "/purchases")}
+                                >
+                                  <span>+ PO</span>
+                                </button>
+                                {isChina && (
+                                  <button
+                                    type="button"
+                                    className="direct-connect-btn connect--import"
+                                    title="Book Import Shipment (LCL / FCL)"
+                                    onClick={() => navigate(ROUTES.IMPORTS || "/imports")}
+                                  >
+                                    <span>🚢 Import</span>
+                                  </button>
+                                )}
+                              </>
                             )}
                           </div>
                         </td>
@@ -728,7 +795,7 @@ export default function PartiesPage() {
                                   <span>🔍</span>
                                   <span>Quick Details</span>
                                 </button>
-                                {isAdmin && (
+                                {canManageParties && (
                                   <>
                                     <button
                                       type="button"
@@ -736,7 +803,7 @@ export default function PartiesPage() {
                                       onClick={() => handleOpenEdit(party)}
                                     >
                                       <span>✏️</span>
-                                      <span>Edit Supplier</span>
+                                      <span>{party.partyType === "CUSTOMER" ? "Edit Customer" : "Edit Supplier"}</span>
                                     </button>
                                     <button
                                       type="button"
@@ -756,7 +823,7 @@ export default function PartiesPage() {
                                       disabled={isDeleting}
                                     >
                                       <span>🗑️</span>
-                                      <span>Delete Supplier</span>
+                                      <span>{party.partyType === "CUSTOMER" ? "Delete Customer" : "Delete Supplier"}</span>
                                     </button>
                                   </>
                                 )}
@@ -787,7 +854,7 @@ export default function PartiesPage() {
               >
                 <div className="cpc-header">
                   <div className="cpc-brand-box">
-                    <span className="cpc-flag">{isChina ? "🇨🇳" : "🇮🇳"}</span>
+                    <span className="cpc-flag">{party.partyType === "CUSTOMER" ? "👤" : isChina ? "🇨🇳" : "🇮🇳"}</span>
                     <div className="cpc-title-col">
                       <span
                         className="cpc-name"
@@ -797,17 +864,18 @@ export default function PartiesPage() {
                         {party.partyName}
                       </span>
                       <span className="cpc-loc-sub">
-                        📍 {party.address || (isChina ? "Yueqing, China" : "India")}
+                        📍 {party.address || (party.partyType === "CUSTOMER" ? (party.city || "Client Office") : isChina ? "Yueqing, China" : "India")}
                       </span>
                     </div>
                   </div>
                   <div className="cpc-top-pills">
                     <span
                       className={`badge-type-pill ${
-                        isChina ? "badge-type--china" : "badge-type--domestic"
+                        party.partyType === "CUSTOMER" ? "badge-type--domestic" : isChina ? "badge-type--china" : "badge-type--domestic"
                       }`}
+                      style={party.partyType === "CUSTOMER" ? { background: "#dbeafe", color: "#1e40af" } : {}}
                     >
-                      {isChina ? "CN FACTORY" : "DOMESTIC"}
+                      {party.partyType === "CUSTOMER" ? "BUYER / DEBTOR" : isChina ? "CN FACTORY" : "DOMESTIC"}
                     </span>
                     {party.active !== false ? (
                       <span className="cpc-status-dot cpc-dot--active" title="Active Supplier" />
@@ -898,22 +966,36 @@ export default function PartiesPage() {
                         📞 Call
                       </a>
                     )}
-                    <button
-                      type="button"
-                      className="cpc-btn cpc-btn--order"
-                      onClick={() => navigate(ROUTES.PURCHASES || "/purchases")}
-                    >
-                      + PO
-                    </button>
-                    {isChina && (
+                    {party.partyType === "CUSTOMER" ? (
                       <button
                         type="button"
-                        className="cpc-btn cpc-btn--import"
-                        onClick={() => navigate(ROUTES.IMPORTS || "/imports")}
-                        title="Book Import Shipment"
+                        className="cpc-btn cpc-btn--sale"
+                        onClick={() => navigate(ROUTES.SALES || "/sales")}
+                        title="Create Sales Invoice"
                       >
-                        🚢 Import
+                        + Invoice
                       </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="cpc-btn cpc-btn--order"
+                          onClick={() => navigate(ROUTES.PURCHASES || "/purchases")}
+                          title="Create Purchase Order"
+                        >
+                          + PO
+                        </button>
+                        {isChina && (
+                          <button
+                            type="button"
+                            className="cpc-btn cpc-btn--import"
+                            onClick={() => navigate(ROUTES.IMPORTS || "/imports")}
+                            title="Book Import Shipment"
+                          >
+                            🚢 Import
+                          </button>
+                        )}
+                      </>
                     )}
                     <button
                       type="button"
@@ -923,12 +1005,12 @@ export default function PartiesPage() {
                     >
                       🔍
                     </button>
-                    {isAdmin && (
+                    {canManageParties && (
                       <button
                         type="button"
                         className="cpc-btn cpc-btn--edit"
                         onClick={() => handleOpenEdit(party)}
-                        title="Edit Supplier"
+                        title={party.partyType === "CUSTOMER" ? "Edit Customer" : "Edit Supplier"}
                       >
                         ✏️
                       </button>
@@ -953,7 +1035,7 @@ export default function PartiesPage() {
             <strong style={{ color: "#0f172a" }}>
               {Math.min(validCurrentPage * pageSize, totalItems)}
             </strong>{" "}
-            of <strong style={{ color: "#0f172a" }}>{totalItems}</strong> suppliers
+            of <strong style={{ color: "#0f172a" }}>{totalItems}</strong> parties
           </span>
           <div className="pagination-pagesize-wrap">
             <span className="pagesize-label">Rows per page:</span>
@@ -966,8 +1048,9 @@ export default function PartiesPage() {
               }}
             >
               <option value={10}>10</option>
-              <option value={20}>20</option>
+              <option value={25}>25</option>
               <option value={50}>50</option>
+              <option value={100}>100</option>
             </select>
           </div>
         </div>
@@ -1007,27 +1090,25 @@ export default function PartiesPage() {
           </button>
         </div>
       </div>
+      </div>
 
       {/* 6. SLIDE-OVER QUICK VIEW DRAWER (Supplier Intelligence) */}
       {viewDrawerParty && (
-        <div className="partner-drawer-backdrop" onClick={() => setViewDrawerParty(null)}>
-          <div className="partner-drawer-card" onClick={(e) => e.stopPropagation()}>
+        <div className="partner-drawer-backdrop">
+          <div className="partner-drawer-card">
             <div className="drawer-header">
               <div className="drawer-header-left">
                 <span className="drawer-flag-icon">
-                  {viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY" ? "🇨🇳" : "🇮🇳"}
+                  {viewDrawerParty.partyType === "CUSTOMER" ? "👤" : (viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY" ? "🇨🇳" : "🇮🇳")}
                 </span>
                 <div>
                   <h2 className="drawer-title">{viewDrawerParty.partyName}</h2>
                   <div className="drawer-subtitle-row">
                     <span
-                      className={`badge-type-pill ${
-                        viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY"
-                          ? "badge-type--china"
-                          : "badge-type--domestic"
-                      }`}
+                      className="badge-type-pill"
+                      style={viewDrawerParty.partyType === "CUSTOMER" ? { background: "#dbeafe", color: "#1e40af" } : {}}
                     >
-                      {viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY" ? "CN FACTORY" : "DOMESTIC VENDOR"}
+                      {viewDrawerParty.partyType === "CUSTOMER" ? "TRADE CUSTOMER (BUYER)" : (viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY" ? "CN FACTORY" : "DOMESTIC VENDOR")}
                     </span>
                     <span className="drawer-country-tag">{viewDrawerParty.country || "China"}</span>
                     {viewDrawerParty.active !== false ? (
@@ -1130,12 +1211,12 @@ export default function PartiesPage() {
                   </div>
                   <div className="drawer-field">
                     <span className="df-label">Country / Jurisdiction:</span>
-                    <span className="df-val">{viewDrawerParty.country || "China"}</span>
+                    <span className="df-val">{viewDrawerParty.country || (viewDrawerParty.partyType === "CUSTOMER" ? "India" : "China")}</span>
                   </div>
                 </div>
 
                 <div className="drawer-address-block">
-                  <span className="df-label">Factory / Warehouse Address:</span>
+                  <span className="df-label">{viewDrawerParty.partyType === "CUSTOMER" ? "Office / Billing Address:" : "Factory / Warehouse Address:"}</span>
                   <div className="drawer-address-text">
                     📍 {viewDrawerParty.address || "Address details on record."}
                   </div>
@@ -1144,25 +1225,39 @@ export default function PartiesPage() {
 
               {/* Direct Enterprise Actions */}
               <div className="drawer-section-card">
-                <div className="drawer-sec-title">Enterprise Transactions &amp; Sourcing</div>
+                <div className="drawer-sec-title">
+                  {viewDrawerParty.partyType === "CUSTOMER" ? "Sales & Customer Billing" : "Enterprise Transactions & Sourcing"}
+                </div>
                 <div className="drawer-actions-grid">
-                  <button
-                    type="button"
-                    className="drawer-action-btn btn--purchase"
-                    onClick={() => navigate(ROUTES.PURCHASES || "/purchases")}
-                  >
-                    📦 + Create Purchase Order
-                  </button>
-                  {(viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY") && (
+                  {viewDrawerParty.partyType === "CUSTOMER" ? (
                     <button
                       type="button"
-                      className="drawer-action-btn btn--import"
-                      onClick={() => navigate(ROUTES.IMPORTS || "/imports")}
+                      className="drawer-action-btn btn--sale"
+                      onClick={() => navigate(ROUTES.SALES || "/sales")}
                     >
-                      🚢 + Book Import Shipment
+                      🧾 + Create Sales Invoice
                     </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="drawer-action-btn btn--purchase"
+                        onClick={() => navigate(ROUTES.PURCHASES || "/purchases")}
+                      >
+                        📦 + Create Purchase Order
+                      </button>
+                      {(viewDrawerParty.country === "China" || viewDrawerParty.currencyCode === "CNY") && (
+                        <button
+                          type="button"
+                          className="drawer-action-btn btn--import"
+                          onClick={() => navigate(ROUTES.IMPORTS || "/imports")}
+                        >
+                          🚢 + Book Import Shipment
+                        </button>
+                      )}
+                    </>
                   )}
-                  {isAdmin && (
+                  {canManageParties && (
                     <button
                       type="button"
                       className="drawer-action-btn btn--edit"
@@ -1171,7 +1266,7 @@ export default function PartiesPage() {
                         setViewDrawerParty(null);
                       }}
                     >
-                      ✏️ Edit Supplier Details
+                      ✏️ Edit {viewDrawerParty.partyType === "CUSTOMER" ? "Customer" : "Supplier"} Details
                     </button>
                   )}
                 </div>
@@ -1180,7 +1275,7 @@ export default function PartiesPage() {
 
             <div className="drawer-footer">
               <div className="df-left">
-                {isAdmin && (
+                {canManageParties && (
                   <button
                     type="button"
                     className="btn-drawer-status-toggle"
@@ -1208,9 +1303,24 @@ export default function PartiesPage() {
         open={dialogOpen}
         party={selectedParty}
         defaultType={defaultPartyType}
+        defaultPreset={defaultCountryPreset}
         onClose={() => setDialogOpen(false)}
         onSuccess={() => refetch()}
       />
+      {/* Floating Full-Name Hover Tooltip */}
+      {hoverTooltip &&
+        createPortal(
+          <div
+            className="party-floating-tooltip"
+            style={{
+              top: hoverTooltip.top,
+              left: Math.max(12, hoverTooltip.left),
+            }}
+          >
+            {hoverTooltip.text}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

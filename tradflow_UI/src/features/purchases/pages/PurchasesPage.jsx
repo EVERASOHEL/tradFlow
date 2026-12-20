@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
 import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
@@ -10,16 +11,19 @@ import {
   useGetPurchasesQuery,
   useGetSupplierSummariesQuery,
   useCreatePurchaseMutation,
+  useUpdatePurchaseMutation,
   useDeletePurchaseMutation,
   useGetSuppliersQuery,
   useGetImportsQuery,
 } from "../purchasesApi";
-import { useGetProductsQuery } from "../../products/productsApi";
+import { productsApi, useGetProductsQuery } from "../../products/productsApi";
 import PurchaseDialog from "../components/PurchaseDialog";
 import PartyDialog from "../../parties/components/PartyDialog";
+import TransactionDialog from "../../finance/components/TransactionDialog";
 import "../purchases.css";
 
 export default function PurchasesPage() {
+  const dispatch = useDispatch();
   const { activeCompany } = useActiveCompany();
   const { user } = useAuth();
   const isAdmin = Array.isArray(user?.roles)
@@ -39,8 +43,40 @@ export default function PurchasesPage() {
   const [initialSupplierId, setInitialSupplierId] = useState(null);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [editingPurchase, setEditingPurchase] = useState(null);
   const [supplierModalOpen, setSupplierModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null); // for viewing line items
+  const [paymentModalPurchase, setPaymentModalPurchase] = useState(null);
+  const [actionMenu, setActionMenu] = useState(null); // { purchase, top, left }
+
+  // Auto-close floating action menu on window click or scroll
+  useEffect(() => {
+    const handleClose = () => setActionMenu(null);
+    window.addEventListener("click", handleClose);
+    window.addEventListener("scroll", handleClose, true);
+    return () => {
+      window.removeEventListener("click", handleClose);
+      window.removeEventListener("scroll", handleClose, true);
+    };
+  }, []);
+
+  const handleToggleMenu = (e, purchase) => {
+    e.stopPropagation();
+    if (actionMenu?.purchase?.id === purchase.id) {
+      setActionMenu(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 165;
+    const menuHeight = 150;
+    let left = rect.right - menuWidth;
+    if (left < 10) left = 10;
+    let top = rect.bottom + 4;
+    if (top + menuHeight > window.innerHeight) {
+      top = rect.top - menuHeight - 4;
+    }
+    setActionMenu({ purchase, top, left });
+  };
 
   // Data queries
   const { data: suppliers = [] } = useGetSuppliersQuery(activeCompany?.id, {
@@ -81,6 +117,7 @@ export default function PurchasesPage() {
   );
 
   const [createPurchase, createState] = useCreatePurchaseMutation();
+  const [updatePurchase, updateState] = useUpdatePurchaseMutation();
   const [deletePurchase] = useDeletePurchaseMutation();
 
   const purchases = data?.records || [];
@@ -130,13 +167,20 @@ export default function PurchasesPage() {
       maximumFractionDigits: 2,
     })}`;
 
-  const handleSavePurchase = async (payload) => {
+  const handleSavePurchase = async (payload, purchaseId) => {
     try {
-      await createPurchase(payload).unwrap();
-      setCreateModalOpen(false);
-      setInitialSupplierId(null);
+      if (purchaseId) {
+        await updatePurchase({ id: purchaseId, ...payload }).unwrap();
+        setEditingPurchase(null);
+      } else {
+        await createPurchase(payload).unwrap();
+        setCreateModalOpen(false);
+        setInitialSupplierId(null);
+      }
       refetch();
       refetchSummaries();
+      // Invalidate products cache so sales and inventory reflect updated stock immediately
+      dispatch(productsApi.util.invalidateTags([{ type: "Product", id: "LIST" }]));
     } catch {
       // Handled by mutation / dialog
     }
@@ -148,6 +192,7 @@ export default function PurchasesPage() {
         await deletePurchase(p.id).unwrap();
         refetch();
         refetchSummaries();
+        dispatch(productsApi.util.invalidateTags([{ type: "Product", id: "LIST" }]));
       } catch (err) {
         alert(err?.data?.message || "Failed to delete purchase invoice");
       }
@@ -190,13 +235,26 @@ export default function PurchasesPage() {
           </div>
           <h1 className="purchase-header-banner__title">Purchase Invoices &amp; Supplier Accounts</h1>
           <p className="purchase-header-banner__desc">
-            Supplier-wise purchase history, China factory imports (LCL), GST input claims, and automated warehouse inventory inflow
+            Supplier-wise purchase history, international import shipments (LCL &amp; FCL), GST input claims, and automated warehouse inventory inflow
           </p>
         </div>
         <div className="purchase-header-banner__actions">
+          <Link to={ROUTES.PARTIES} className="btn-suppliers-link" title="Open Global Suppliers Directory">
+            <span>👥</span>
+            <span>Suppliers</span>
+          </Link>
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn-suppliers-link"
+              onClick={() => setSupplierModalOpen(true)}
+            >
+              <span>+ Add Supplier</span>
+            </button>
+          )}
           <Link to={ROUTES.IMPORTS} className="btn-imports-link">
             <span>🚢</span>
-            <span>China Imports (LCL)</span>
+            <span>Import Shipments</span>
           </Link>
           <button
             type="button"
@@ -208,7 +266,7 @@ export default function PurchasesPage() {
             disabled={!activeCompany}
           >
             <span>+</span>
-            <span>Record Purchase Invoice</span>
+            <span>Record Purchase</span>
           </button>
         </div>
       </div>
@@ -219,43 +277,53 @@ export default function PurchasesPage() {
         </div>
       )}
 
-      {/* KPI Cards Strip */}
+      {/* Compact KPI Cards Strip */}
       <div className="purchase-kpi-grid">
         <div className="purchase-kpi-card" style={{ borderLeft: "3px solid #2563eb" }}>
-          <span className="kpi-label">Invoices Count</span>
-          <span className="kpi-val">{totalCount}</span>
-          <span className="kpi-sub">Total recorded vouchers</span>
+          <span className="kpi-label">Invoices</span>
+          <div className="kpi-bottom-row">
+            <span className="kpi-val">{totalCount}</span>
+            <span className="kpi-sub">Vouchers</span>
+          </div>
         </div>
 
         <div className="purchase-kpi-card" style={{ borderLeft: "3px solid #0f766e" }}>
-          <span className="kpi-label">Total Taxable Value</span>
-          <span className="kpi-val" style={{ color: "#0f766e" }}>{formatCurrency(totalTaxable)}</span>
-          <span className="kpi-sub">Before GST &amp; additional charges</span>
+          <span className="kpi-label">Taxable Value</span>
+          <div className="kpi-bottom-row">
+            <span className="kpi-val" style={{ color: "#0f766e" }}>{formatCurrency(totalTaxable)}</span>
+            <span className="kpi-sub">Excl. GST</span>
+          </div>
         </div>
 
         <div className="purchase-kpi-card" style={{ borderLeft: "3px solid #7c3aed" }}>
-          <span className="kpi-label">Total GST Tax Input</span>
-          <span className="kpi-val" style={{ color: "#7c3aed" }}>{formatCurrency(totalTax)}</span>
-          <span className="kpi-sub">CGST + SGST + IGST claimed</span>
+          <span className="kpi-label">GST Input</span>
+          <div className="kpi-bottom-row">
+            <span className="kpi-val" style={{ color: "#7c3aed" }}>{formatCurrency(totalTax)}</span>
+            <span className="kpi-sub">C+S+I Tax</span>
+          </div>
         </div>
 
         <div className="purchase-kpi-card" style={{ borderLeft: "3px solid #059669" }}>
-          <span className="kpi-label">Grand Invoiced Value</span>
-          <span className="kpi-val" style={{ color: "#059669" }}>{formatCurrency(totalGrand)}</span>
-          <span className="kpi-sub">Total billed amount</span>
+          <span className="kpi-label">Grand Billed</span>
+          <div className="kpi-bottom-row">
+            <span className="kpi-val" style={{ color: "#059669" }}>{formatCurrency(totalGrand)}</span>
+            <span className="kpi-sub">Total Value</span>
+          </div>
         </div>
 
         <div className="purchase-kpi-card" style={{ borderLeft: "3px solid #dc2626" }}>
-          <span className="kpi-label">Outstanding Balance</span>
-          <span className="kpi-val" style={{ color: totalBalance > 0 ? "#dc2626" : "#059669" }}>
-            {formatCurrency(totalBalance)}
-          </span>
-          <span className="kpi-sub">Pending vendor payments</span>
+          <span className="kpi-label">Payable Due</span>
+          <div className="kpi-bottom-row">
+            <span className="kpi-val" style={{ color: totalBalance > 0 ? "#dc2626" : "#059669" }}>
+              {formatCurrency(totalBalance)}
+            </span>
+            <span className="kpi-sub">Pending</span>
+          </div>
         </div>
       </div>
 
-      {/* Segmented Navigation Tabs */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem", flexWrap: "wrap", gap: "0.5rem" }}>
+      {/* Unified Single-Row Tabs + Filter Toolbar */}
+      <div className="purchase-toolbar">
         <div className="purchase-tabs-segmented">
           <button
             type="button"
@@ -263,7 +331,7 @@ export default function PurchasesPage() {
             onClick={() => setActiveTab("INVOICES")}
           >
             <span className="tab-icon">📑</span>
-            <span>All Purchase Invoices</span>
+            <span>Invoices</span>
             <span className="tab-count">{totalCount}</span>
           </button>
           <button
@@ -272,78 +340,116 @@ export default function PurchasesPage() {
             onClick={() => setActiveTab("SUPPLIERS")}
           >
             <span className="tab-icon">👥</span>
-            <span>Supplier-wise Purchase History &amp; Balances</span>
+            <span>Supplier Ledgers</span>
             <span className="tab-count">{supplierSummaries.length}</span>
           </button>
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <Link
-            to={ROUTES.PARTIES}
-            style={{
-              fontSize: "0.75rem",
-              fontWeight: 600,
-              color: "#2563eb",
-              textDecoration: "none",
-              padding: "0.35rem 0.65rem",
-              background: "#eff6ff",
-              borderRadius: "0.375rem",
-              border: "1px solid #bfdbfe",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.35rem",
-            }}
-          >
-            <span>🇨🇳 Global Suppliers Directory</span>
-            <span>→</span>
-          </Link>
-          {isAdmin && (
-            <Button
-              variant="secondary"
-              onClick={() => setSupplierModalOpen(true)}
-              style={{ fontSize: "0.75rem", padding: "0.35rem 0.65rem" }}
+        {activeTab === "SUPPLIERS" ? (
+          <div className="purchase-toolbar__right">
+            <div className="product-search-box">
+              <span className="search-icon" aria-hidden="true">🔍</span>
+              <input
+                className="product-search-input"
+                placeholder="Search supplier, contact, GST..."
+                value={supplierSearch}
+                onChange={(e) => setSupplierSearch(e.target.value)}
+              />
+              {supplierSearch && (
+                <button type="button" className="search-clear-btn" onClick={() => setSupplierSearch("")}>×</button>
+              )}
+            </div>
+
+            <select
+              className="product-select-filter"
+              value={supplierCountryFilter}
+              onChange={(e) => setSupplierCountryFilter(e.target.value)}
             >
-              + Add Supplier
-            </Button>
-          )}
-        </div>
+              <option value="">All Regions</option>
+              <option value="China">🇨🇳 China Factories</option>
+              <option value="India">🇮🇳 Domestic</option>
+            </select>
+            <span className="product-count-badge">{filteredSuppliers.length}</span>
+          </div>
+        ) : (
+          <div className="purchase-toolbar__right">
+            <div className="product-search-box">
+              <span className="search-icon" aria-hidden="true">🔍</span>
+              <input
+                className="product-search-input"
+                placeholder="Search invoice, bill, remarks..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => {
+                    setSearch("");
+                    setPage(1);
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            <select
+              className="product-select-filter"
+              value={supplierFilter}
+              onChange={(e) => {
+                setSupplierFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All Suppliers</option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.tradeName || s.partyName}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="product-select-filter"
+              value={typeFilter}
+              onChange={(e) => {
+                setTypeFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All Types</option>
+              <option value="GST">GST</option>
+              <option value="NON_GST">NON-GST</option>
+            </select>
+
+            <select
+              className="product-select-filter"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All Status</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="DRAFT">Draft</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+            <span className="product-count-badge">{totalCount}</span>
+          </div>
+        )}
       </div>
 
       {activeTab === "SUPPLIERS" ? (
         /* ========================================================
            TAB 2: SUPPLIER-WISE PURCHASE HISTORY & STATEMENTS
            ======================================================== */
-        <div>
-          {/* Supplier Filters */}
-          <div className="purchase-toolbar" style={{ marginBottom: "0.85rem" }}>
-            <div className="purchase-toolbar__left">
-              <div className="product-search-box">
-                <span className="search-icon" aria-hidden="true">🔍</span>
-                <input
-                  className="product-search-input"
-                  placeholder="Search supplier name, contact, phone, GSTIN..."
-                  value={supplierSearch}
-                  onChange={(e) => setSupplierSearch(e.target.value)}
-                />
-                {supplierSearch && (
-                  <button type="button" className="search-clear-btn" onClick={() => setSupplierSearch("")}>×</button>
-                )}
-              </div>
-
-              <select
-                className="product-select-filter"
-                value={supplierCountryFilter}
-                onChange={(e) => setSupplierCountryFilter(e.target.value)}
-              >
-                <option value="">All Regions</option>
-                <option value="China">🇨🇳 China Suppliers (Factory Direct)</option>
-                <option value="India">🇮🇳 Domestic Suppliers (India)</option>
-              </select>
-            </div>
-            <span className="product-count-badge">
-              {filteredSuppliers.length} Supplier{filteredSuppliers.length === 1 ? "" : "s"}
-            </span>
-          </div>
+        <div className="purchase-suppliers-panel">
 
           {isSummariesLoading ? (
             <div style={{ textAlign: "center", padding: "40px 0" }}>
@@ -458,7 +564,7 @@ export default function PurchasesPage() {
         /* ========================================================
            TAB 1: ALL PURCHASE INVOICES
            ======================================================== */
-        <div>
+        <div className="purchase-invoices-panel">
           {/* Active Supplier Filter Banner */}
           {activeSupplierObj && (
             <div className="active-supplier-filter-chip">
@@ -478,83 +584,6 @@ export default function PurchasesPage() {
             </div>
           )}
 
-          {/* Filter & Search Toolbar */}
-          <div className="purchase-toolbar">
-            <div className="purchase-toolbar__left">
-              <div className="product-search-box">
-                <span className="search-icon" aria-hidden="true">🔍</span>
-                <input
-                  className="product-search-input"
-                  placeholder="Search by invoice #, bill #, remarks..."
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                />
-            {search && (
-              <button
-                type="button"
-                className="search-clear-btn"
-                onClick={() => {
-                  setSearch("");
-                  setPage(1);
-                }}
-              >
-                ×
-              </button>
-            )}
-          </div>
-
-          <select
-            className="product-select-filter"
-            value={supplierFilter}
-            onChange={(e) => {
-              setSupplierFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All Suppliers</option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.tradeName || s.partyName} ({s.country || "Domestic"})
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="product-select-filter"
-            value={typeFilter}
-            onChange={(e) => {
-              setTypeFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All Types</option>
-            <option value="GST">GST Invoice</option>
-            <option value="NON_GST">NON-GST Bill</option>
-          </select>
-
-          <select
-            className="product-select-filter"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All Statuses</option>
-            <option value="CONFIRMED">Confirmed</option>
-            <option value="DRAFT">Draft</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </div>
-
-        <span className="product-count-badge">
-          {totalCount} Purchase{totalCount === 1 ? "" : "s"}
-        </span>
-      </div>
-
       {error && (
         <ErrorMessage style={{ marginBottom: "12px" }}>
           {error?.data?.message || error?.error || "Error loading purchases."}
@@ -566,28 +595,23 @@ export default function PurchasesPage() {
         <table className="product-table">
           <thead>
             <tr>
-              <th style={{ width: "120px" }}>Invoice #</th>
-              <th>Date</th>
-              <th>Supplier / Vendor</th>
-              <th style={{ minWidth: "220px" }}>Purchased Products / Items</th>
+              <th style={{ width: "96px" }}>Invoice #</th>
+              <th style={{ width: "84px" }}>Date</th>
+              <th>Supplier</th>
+              <th>Items</th>
               <th>Type</th>
-              <th style={{ textAlign: "right" }}>Taxable (₹)</th>
-              <th style={{ textAlign: "right" }}>GST Tax (₹)</th>
-              <th style={{ textAlign: "right" }}>Grand Total (₹)</th>
-              <th style={{ textAlign: "right" }}>Balance (₹)</th>
-              <th>Import Link</th>
+              <th style={{ textAlign: "right" }}>Taxable</th>
+              <th style={{ textAlign: "right" }}>GST Tax</th>
+              <th style={{ textAlign: "right" }}>Grand Total</th>
+              <th style={{ textAlign: "right" }}>Balance</th>
+              <th>Import Ref</th>
               <th>Status</th>
-              <th style={{ width: "100px", textAlign: "right" }}>Actions</th>
+              <th style={{ width: "48px", textAlign: "center" }} title="Actions">Action</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr>
-                <td colSpan={12} style={{ textAlign: "center", padding: "40px 0" }}>
-                  <Loader size="md" />
-                  <p style={{ marginTop: 8, color: "#64748b", fontSize: 13 }}>Loading purchase invoices...</p>
-                </td>
-              </tr>
+              <Loader variant="rows" columns={12} rows={7} />
             ) : purchases.length === 0 ? (
               <tr>
                 <td colSpan={12} className="product-empty-row">
@@ -602,7 +626,12 @@ export default function PurchasesPage() {
                 const isPartial = !isPaid && Number(p.paidAmount || 0) > 0;
 
                 return (
-                  <tr key={p.id}>
+                  <tr
+                    key={p.id}
+                    onClick={() => setSelectedInvoice(p)}
+                    style={{ cursor: "pointer" }}
+                    title="Click row to view purchase invoice items"
+                  >
                     <td style={{ whiteSpace: "nowrap" }}>
                       <strong style={{ color: "#0f172a", fontFamily: "monospace", fontSize: "11.5px" }}>
                         {p.purchaseNumber}
@@ -616,7 +645,7 @@ export default function PurchasesPage() {
                     <td style={{ whiteSpace: "nowrap", fontSize: "11px", color: "#475569" }}>
                       {p.purchaseDate}
                     </td>
-                    <td style={{ maxWidth: "180px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={p.supplierName || ""}>
+                    <td style={{ maxWidth: "120px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }} title={p.supplierName || ""}>
                       <span style={{ fontWeight: 600, color: "#1e293b", fontSize: "11.5px" }}>
                         {p.supplierName || "—"}
                       </span>
@@ -639,7 +668,7 @@ export default function PurchasesPage() {
                       )}
                     </td>
                     {/* Purchased Products / Items Cell - Compact single row with popover/tooltip */}
-                    <td style={{ maxWidth: "260px" }}>
+                    <td style={{ maxWidth: "148px" }}>
                       {p.items && p.items.length > 0 ? (
                         <div
                           style={{
@@ -793,25 +822,15 @@ export default function PurchasesPage() {
                         {p.status || "CONFIRMED"}
                       </span>
                     </td>
-                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      <div style={{ display: "inline-flex", gap: "3px" }}>
-                        <button
-                          type="button"
-                          className="table-action-btn"
-                          title="View Invoice Items"
-                          onClick={() => setSelectedInvoice(p)}
-                        >
-                          👁
-                        </button>
-                        <button
-                          type="button"
-                          className="table-action-btn table-action-btn--delete"
-                          title="Delete Invoice"
-                          onClick={() => handleDelete(p)}
-                        >
-                          🗑
-                        </button>
-                      </div>
+                    <td style={{ textAlign: "center", width: "44px", padding: "2px 4px" }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className={`sales-action-btn ${actionMenu?.purchase?.id === p.id ? "sales-action-btn--active" : ""}`}
+                        title="Purchase Actions"
+                        onClick={(e) => handleToggleMenu(e, p)}
+                      >
+                        ⋮
+                      </button>
                     </td>
                   </tr>
                 );
@@ -892,18 +911,20 @@ export default function PurchasesPage() {
       </div>
       )}
 
-      {/* Create Purchase Modal Dialog */}
-      {createModalOpen && (
+      {/* Create / Edit Purchase Modal Dialog */}
+      {(createModalOpen || editingPurchase) && (
         <PurchaseDialog
           companyId={activeCompany?.id}
           suppliers={suppliers}
           imports={importList}
           products={productList}
           initialSupplierId={initialSupplierId}
-          isLoading={createState.isLoading}
-          error={createState.error}
+          editPurchase={editingPurchase}
+          isLoading={createState.isLoading || updateState.isLoading}
+          error={createState.error || updateState.error}
           onClose={() => {
             setCreateModalOpen(false);
+            setEditingPurchase(null);
             setInitialSupplierId(null);
           }}
           onSave={handleSavePurchase}
@@ -981,7 +1002,7 @@ export default function PurchasesPage() {
                 {selectedInvoice.importNumber && (
                   <div>
                     <span style={{ color: "#64748b", display: "block", fontSize: 10, textTransform: "uppercase" }}>
-                      China Import Ref
+                      Import Shipment Ref
                     </span>
                     <strong style={{ color: "#d97706" }}>🚢 {selectedInvoice.importNumber}</strong>
                   </div>
@@ -1110,12 +1131,111 @@ export default function PurchasesPage() {
               )}
             </div>
 
-            <div className="product-modal-actions">
+            <div className="product-modal-actions" style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+              {Number(selectedInvoice.outstandingAmount || 0) > 0 && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    const inv = selectedInvoice;
+                    setSelectedInvoice(null);
+                    setPaymentModalPurchase(inv);
+                  }}
+                >
+                  💳 Pay Supplier
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const toEdit = selectedInvoice;
+                  setSelectedInvoice(null);
+                  setEditingPurchase(toEdit);
+                }}
+              >
+                ✏️ Edit Invoice
+              </Button>
               <Button variant="secondary" onClick={() => setSelectedInvoice(null)}>
                 Close
               </Button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Direct Finance Pay Supplier Dialog */}
+      {paymentModalPurchase && (
+        <TransactionDialog
+          isOpen={Boolean(paymentModalPurchase)}
+          onClose={() => {
+            setPaymentModalPurchase(null);
+            refetch();
+          }}
+          companyId={activeCompany?.id}
+          initialType="PAYMENT"
+          initialInvoice={paymentModalPurchase}
+        />
+      )}
+
+      {/* Floating 3-Dots Action Menu */}
+      {actionMenu && (
+        <div
+          className="sales-action-menu"
+          style={{ top: `${actionMenu.top}px`, left: `${actionMenu.left}px` }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            className="sales-action-item"
+            onClick={() => {
+              const p = actionMenu.purchase;
+              setActionMenu(null);
+              setSelectedInvoice(p);
+            }}
+          >
+            <span>👁</span>
+            <span>View Items</span>
+          </button>
+
+          {Number(actionMenu.purchase.outstandingAmount || 0) > 0 && (
+            <button
+              type="button"
+              className="sales-action-item sales-action-item--receive"
+              onClick={() => {
+                const p = actionMenu.purchase;
+                setActionMenu(null);
+                setPaymentModalPurchase(p);
+              }}
+            >
+              <span>💳</span>
+              <span>Pay Supplier</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="sales-action-item sales-action-item--edit"
+            onClick={() => {
+              const p = actionMenu.purchase;
+              setActionMenu(null);
+              setEditingPurchase(p);
+            }}
+          >
+            <span>✏️</span>
+            <span>Edit Invoice</span>
+          </button>
+
+          <button
+            type="button"
+            className="sales-action-item sales-action-item--cancel"
+            onClick={() => {
+              const p = actionMenu.purchase;
+              setActionMenu(null);
+              handleDelete(p);
+            }}
+          >
+            <span>🗑</span>
+            <span>Delete Invoice</span>
+          </button>
         </div>
       )}
     </div>

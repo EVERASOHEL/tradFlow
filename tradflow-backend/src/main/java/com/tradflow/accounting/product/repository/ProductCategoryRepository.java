@@ -13,7 +13,7 @@ import java.util.UUID;
 @Repository
 public interface ProductCategoryRepository extends JpaRepository<ProductCategory, UUID> {
 
-    @Query("SELECT c FROM ProductCategory c WHERE (c.company.id = :companyId OR c.company IS NULL) AND c.active = true ORDER BY c.name ASC")
+    @Query("SELECT c FROM ProductCategory c WHERE c.company.id = :companyId AND c.active = true ORDER BY c.name ASC")
     List<ProductCategory> findAccessibleByCompany(@Param("companyId") UUID companyId);
 
     List<ProductCategory> findByCompanyIsNullAndActiveTrueOrderByNameAsc();

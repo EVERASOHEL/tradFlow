@@ -1,8 +1,9 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
+import { usePermissions } from "../../../hooks/usePermissions";
 import { useActiveCompany } from "../../../hooks/useActiveCompany";
-import { useGetCompaniesQuery } from "../companiesApi";
+import { useGetMyCompaniesQuery } from "../companiesApi";
 import { useLogoutMutation } from "../../auth/authApi";
 import Button from "../../../components/common/Button/Button";
 import { ROUTES } from "../../../constants/route.constants";
@@ -19,11 +20,12 @@ function getRecords(data) {
 export default function CompanySelectionPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isAdmin, getFirstPermittedRoute } = usePermissions();
   const { activeCompany, selectCompany } = useActiveCompany();
   const [logout, { isLoading: isLoggingOut }] = useLogoutMutation();
   const [search, setSearch] = useState("");
 
-  const { data: companiesData, isLoading } = useGetCompaniesQuery({ page: 0, size: 500 });
+  const { data: companiesData, isLoading } = useGetMyCompaniesQuery();
   const companies = getRecords(companiesData).filter((c) => c.active !== false);
 
   const filtered = useMemo(() => {
@@ -38,8 +40,20 @@ export default function CompanySelectionPage() {
 
   const handleSelectCompany = (company) => {
     selectCompany(company);
-    navigate(ROUTES.DASHBOARD, { replace: true });
+    const target = getFirstPermittedRoute();
+    navigate(target === ROUTES.SELECT_COMPANY ? ROUTES.DASHBOARD : target, { replace: true });
   };
+
+  // Auto-open workspace if non-admin user has exactly 1 assigned company
+  useEffect(() => {
+    if (!isLoading && !isAdmin && companies.length === 1) {
+      selectCompany(companies[0]);
+      const target = getFirstPermittedRoute();
+      if (target && target !== ROUTES.SELECT_COMPANY) {
+        navigate(target, { replace: true });
+      }
+    }
+  }, [isLoading, isAdmin, companies, selectCompany, getFirstPermittedRoute, navigate]);
 
   const userRole = Array.isArray(user?.roles)
     ? (user.roles[0]?.name || user.roles[0]?.code || user.roles[0] || "User")
@@ -47,7 +61,6 @@ export default function CompanySelectionPage() {
 
   return (
     <div className="company-selection-page">
-      {/* Top Navigation Bar */}
       <header className="selection-header">
         <div className="selection-brand">
           <span className="selection-brand__mark">TF</span>
@@ -62,6 +75,15 @@ export default function CompanySelectionPage() {
             <strong>{user?.fullName || user?.username || "Authenticated User"}</strong>
             <span className="selection-role-pill">{userRole}</span>
           </div>
+          {isAdmin && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => navigate(ROUTES.SETTINGS_OVERVIEW)}
+            >
+              Admin Console
+            </Button>
+          )}
           <Button
             size="sm"
             variant="secondary"
@@ -73,18 +95,16 @@ export default function CompanySelectionPage() {
         </div>
       </header>
 
-      {/* Main Selection Area */}
       <main className="selection-main">
         <div className="selection-card">
           <div className="selection-heading">
             <span className="selection-kicker">Workspace Launcher</span>
             <h1>Select Working Company</h1>
             <p>
-              Choose the entity you want to access. Your ledgers, reports, and vouchers will be scoped to this company.
+              Choose the entity you want to access. Your products, parties, invoices, and ledgers are scoped strictly to this company.
             </p>
           </div>
 
-          {/* Search Toolbar */}
           <div className="selection-search-bar">
             <div className="selection-search-wrap">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -114,16 +134,32 @@ export default function CompanySelectionPage() {
             </span>
           </div>
 
-          {/* Company Grid / Table */}
           <div className="selection-list-container">
             {isLoading ? (
               <div className="selection-loading">
                 <div className="selection-spinner" />
                 <span>Loading available companies...</span>
               </div>
+            ) : companies.length === 0 ? (
+              <div className="selection-empty">
+                <p>
+                  {isAdmin
+                    ? "No companies have been created yet."
+                    : "No companies have been assigned to your user account yet. Please contact your Administrator."}
+                </p>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="selection-reset-btn"
+                    onClick={() => navigate(ROUTES.SETTINGS_COMPANIES)}
+                  >
+                    + Create First Company
+                  </button>
+                )}
+              </div>
             ) : filtered.length === 0 ? (
               <div className="selection-empty">
-                <p>No matching companies found for "{search}"</p>
+                <p>No matching companies found for &ldquo;{search}&rdquo;</p>
                 <button
                   type="button"
                   className="selection-reset-btn"
@@ -198,4 +234,3 @@ export default function CompanySelectionPage() {
     </div>
   );
 }
-

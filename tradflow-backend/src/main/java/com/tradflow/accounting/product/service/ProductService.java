@@ -46,15 +46,13 @@ public class ProductService {
             // Active only
             predicates.add(cb.isTrue(root.get("active")));
 
-            // Company Scoping
+            // Company Scoping (Strict per-company isolation)
             if (Boolean.TRUE.equals(isGlobalOnly)) {
                 predicates.add(cb.isNull(root.get("company")));
             } else if (companyId != null) {
-                // Accessible by company = either belongs to this company or is a global master
-                predicates.add(cb.or(
-                        cb.equal(root.get("company").get("id"), companyId),
-                        cb.isNull(root.get("company"))
-                ));
+                predicates.add(cb.equal(root.get("company").get("id"), companyId));
+            } else {
+                predicates.add(cb.disjunction());
             }
 
             // Category Filter

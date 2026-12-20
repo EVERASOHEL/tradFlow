@@ -166,8 +166,10 @@ export default function StockPage() {
             <span className="stock-kpi-title">Active SKUs</span>
             <span className="stock-kpi-badge stock-kpi-badge--blue">Tracked</span>
           </div>
-          <strong className="stock-kpi-val">{totalProducts}</strong>
-          <span className="stock-kpi-meta">Catalog Products</span>
+          <div className="stock-kpi-bottom">
+            <strong className="stock-kpi-val">{totalProducts}</strong>
+            <span className="stock-kpi-meta">Catalog Products</span>
+          </div>
         </div>
 
         <div className="stock-kpi-card stock-kpi-card--emerald">
@@ -175,8 +177,10 @@ export default function StockPage() {
             <span className="stock-kpi-title">Stock on Hand</span>
             <span className="stock-kpi-badge stock-kpi-badge--emerald">Physical</span>
           </div>
-          <strong className="stock-kpi-val text-emerald">{totalUnits.toLocaleString()} PCS</strong>
-          <span className="stock-kpi-meta">Available for sale</span>
+          <div className="stock-kpi-bottom">
+            <strong className="stock-kpi-val text-emerald">{totalUnits.toLocaleString()} PCS</strong>
+            <span className="stock-kpi-meta">Available for sale</span>
+          </div>
         </div>
 
         <div className="stock-kpi-card stock-kpi-card--teal">
@@ -184,8 +188,10 @@ export default function StockPage() {
             <span className="stock-kpi-title">Inventory Valuation</span>
             <span className="stock-kpi-badge stock-kpi-badge--teal">Cost</span>
           </div>
-          <strong className="stock-kpi-val text-teal">{formatINR(totalValuation)}</strong>
-          <span className="stock-kpi-meta">Landed unit cost basis</span>
+          <div className="stock-kpi-bottom">
+            <strong className="stock-kpi-val text-teal">{formatINR(totalValuation)}</strong>
+            <span className="stock-kpi-meta">Landed unit cost</span>
+          </div>
         </div>
 
         <div className="stock-kpi-card stock-kpi-card--amber">
@@ -193,10 +199,12 @@ export default function StockPage() {
             <span className="stock-kpi-title">Low Stock</span>
             <span className="stock-kpi-badge stock-kpi-badge--amber">Reorder</span>
           </div>
-          <strong className="stock-kpi-val" style={{ color: lowStockCount > 0 ? "#ea580c" : "#15803d" }}>
-            {lowStockCount} Products
-          </strong>
-          <span className="stock-kpi-meta">Below threshold</span>
+          <div className="stock-kpi-bottom">
+            <strong className="stock-kpi-val" style={{ color: lowStockCount > 0 ? "#ea580c" : "#15803d" }}>
+              {lowStockCount} Products
+            </strong>
+            <span className="stock-kpi-meta">Below threshold</span>
+          </div>
         </div>
 
         <div className="stock-kpi-card stock-kpi-card--rose">
@@ -204,10 +212,12 @@ export default function StockPage() {
             <span className="stock-kpi-title">Out of Stock</span>
             <span className="stock-kpi-badge stock-kpi-badge--rose">0 Units</span>
           </div>
-          <strong className="stock-kpi-val" style={{ color: outOfStockCount > 0 ? "#e11d48" : "#64748b" }}>
-            {outOfStockCount} Products
-          </strong>
-          <span className="stock-kpi-meta">Zero inventory level</span>
+          <div className="stock-kpi-bottom">
+            <strong className="stock-kpi-val" style={{ color: outOfStockCount > 0 ? "#e11d48" : "#64748b" }}>
+              {outOfStockCount} Products
+            </strong>
+            <span className="stock-kpi-meta">Zero inventory</span>
+          </div>
         </div>
       </div>
 
@@ -287,9 +297,7 @@ export default function StockPage() {
           )}
 
           {isStockLoading ? (
-            <div className="stock-loader-wrap">
-              <Loader />
-            </div>
+            <Loader variant="table" columns={9} rows={8} label="Synchronizing live stock inventory..." />
           ) : stockItems.length === 0 ? (
             <div className="stock-empty-state">
               <div className="empty-icon">📦</div>
@@ -302,6 +310,7 @@ export default function StockPage() {
                 <table className="stock-grid-table">
                   <thead>
                     <tr>
+                      <th style={{ width: "54px", textAlign: "center" }}>Sr. No.</th>
                       <th>Product &amp; Code</th>
                       <th>Category</th>
                       <th className="cell-num">Current Stock</th>
@@ -313,13 +322,17 @@ export default function StockPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginatedStockItems.map((item) => {
+                    {paginatedStockItems.map((item, idx) => {
                       const stock = Number(item.currentStock || 0);
                       const isZero = stock <= 0;
                       const isLow = item.isLowStock;
+                      const srNo = (stockPage - 1) * stockPageSize + idx + 1;
 
                       return (
                         <tr key={item.productId} className={isZero ? "row-out-stock" : ""}>
+                          <td style={{ textAlign: "center", fontWeight: 600, color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                            {srNo}
+                          </td>
                           <td>
                             <div className="stock-product-cell" title={`${item.productName || ""} (${item.productCode || ""})`}>
                               <div className="stock-product-chip">
@@ -453,9 +466,7 @@ export default function StockPage() {
           )}
 
           {isLedgerLoading ? (
-            <div className="stock-loader-wrap">
-              <Loader />
-            </div>
+            <Loader variant="table" columns={10} rows={8} label="Loading movement audit ledger..." />
           ) : movements.length === 0 ? (
             <div className="stock-empty-state">
               <div className="empty-icon">📋</div>
@@ -468,6 +479,7 @@ export default function StockPage() {
                 <table className="stock-grid-table">
                   <thead>
                     <tr>
+                      <th style={{ width: "54px", textAlign: "center" }}>Sr. No.</th>
                       <th>Date &amp; Time</th>
                       <th>Product</th>
                       <th>Movement Type</th>
@@ -480,12 +492,16 @@ export default function StockPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {paginatedMovements.map((mov) => {
+                    {paginatedMovements.map((mov, idx) => {
                       const isOut = mov.movementType === "OUT";
                       const isIn = mov.movementType === "IN";
+                      const srNo = (ledgerPage - 1) * ledgerPageSize + idx + 1;
 
                       return (
                         <tr key={mov.id}>
+                          <td style={{ textAlign: "center", fontWeight: 600, color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                            {srNo}
+                          </td>
                           <td style={{ whiteSpace: "nowrap" }}>
                             {mov.movementDate ? new Date(mov.movementDate).toLocaleString("en-IN") : "—"}
                           </td>

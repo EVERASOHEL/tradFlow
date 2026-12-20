@@ -5,11 +5,13 @@
 
 /* App Shell */
 .access-shell {
-  min-height: 100vh;
+  height: 100vh;
+  max-height: 100vh;
   display: flex;
   background: #f8fafc;
   color: #0f172a;
   font-family: var(--font-body);
+  overflow: hidden;
 }
 
 /* Sidebar */
@@ -17,18 +19,88 @@
   display: flex;
   width: 228px;
   flex: 0 0 228px;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
   flex-direction: column;
-  padding: 18px 14px;
+  padding: 14px 12px;
   background: #0f172a;
   color: #cbd5e1;
   border-right: 1px solid #1e293b;
+  box-sizing: border-box;
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+              flex-basis 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+              padding 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.22s ease,
+              border-color 0.28s ease;
+  will-change: width, flex-basis, padding;
+  position: relative;
+  z-index: 90;
+}
+
+.access-sidebar__inner {
+  width: 204px;
+  min-width: 204px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.access-sidebar--collapsed {
+  width: 0 !important;
+  min-width: 0 !important;
+  flex: 0 0 0px !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  border-right-color: transparent !important;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden !important;
+}
+
+.access-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 2px 22px;
+}
+
+.access-brand-row .access-brand {
+  margin: 0;
+}
+
+.sidebar-brand-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  padding: 0;
+}
+
+.sidebar-brand-collapse-btn:hover {
+  background: #1e293b;
+  color: #60a5fa;
+  border-color: #3b82f6;
+  transform: scale(1.05);
+}
+
+.sidebar-brand-collapse-btn:active {
+  transform: scale(0.95);
 }
 
 .access-brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0 6px 26px;
   text-decoration: none;
 }
 
@@ -169,8 +241,11 @@
 .access-workspace {
   min-width: 0;
   flex: 1;
+  height: 100vh;
+  max-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* Topbar */
@@ -178,10 +253,153 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 52px;
+  height: 44px;
+  flex: 0 0 44px;
   padding: 0 16px;
   border-bottom: 1px solid #e2e8f0;
   background: white;
+  box-sizing: border-box;
+}
+
+.access-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ========================================================
+   ANIMATED SIDEBAR DRAWER TOGGLE BUTTON
+   ======================================================== */
+.sidebar-drawer-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.sidebar-drawer-toggle:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+
+.sidebar-drawer-toggle:active {
+  transform: translateY(0);
+}
+
+.drawer-icon-animated {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  width: 16px;
+  height: 13px;
+  position: relative;
+  gap: 3px;
+}
+
+.drawer-bar {
+  display: block;
+  height: 2px;
+  background: #475569;
+  border-radius: 2px;
+  transition: all 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-drawer-toggle:hover .drawer-bar {
+  background: #2563eb;
+}
+
+/* Open State (Modern Asymmetric ERP Navigation Icon) */
+.sidebar-drawer-toggle.is-open .drawer-bar--top {
+  width: 15px;
+}
+
+.sidebar-drawer-toggle.is-open .drawer-bar--mid {
+  width: 10px;
+}
+
+.sidebar-drawer-toggle.is-open .drawer-bar--bot {
+  width: 14px;
+}
+
+/* Closed State (Highlighted active expand drawer indicator) */
+.sidebar-drawer-toggle.is-closed {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #2563eb;
+}
+
+.sidebar-drawer-toggle.is-closed .drawer-bar {
+  background: #2563eb;
+}
+
+.sidebar-drawer-toggle.is-closed .drawer-bar--top {
+  width: 15px;
+}
+
+.sidebar-drawer-toggle.is-closed .drawer-bar--mid {
+  width: 15px;
+}
+
+.sidebar-drawer-toggle.is-closed .drawer-bar--bot {
+  width: 15px;
+}
+
+.sidebar-drawer-toggle.is-closed:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.sidebar-drawer-toggle.is-closed:hover .drawer-bar--mid {
+  transform: translateX(2px);
+}
+
+/* Backdrop for Drawer on small screens */
+.access-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 85;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+@media (max-width: 1024px) {
+  .access-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 100;
+    box-shadow: 6px 0 24px rgba(0, 0, 0, 0.4);
+  }
+
+  .access-sidebar--collapsed {
+    transform: translateX(-100%);
+  }
+
+  .access-sidebar--open {
+    transform: translateX(0);
+  }
+
+  .access-sidebar-backdrop--visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .access-breadcrumb {
@@ -275,8 +493,13 @@
   width: 100%;
   max-width: 100%;
   margin: 0;
-  padding: 8px 14px 20px;
+  padding: 6px 12px 8px;
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
   box-sizing: border-box;
 }
 
@@ -805,12 +1028,14 @@
 .access-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(15, 23, 42, 0.45);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(4px);
+  overflow-y: auto;
 }
 
 .access-modal {

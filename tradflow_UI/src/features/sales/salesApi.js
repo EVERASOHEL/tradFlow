@@ -46,18 +46,20 @@ export const salesApi = createApi({
     }),
 
     getSales: builder.query({
-      query: ({ companyId, transactionType, status, search, page = 0, size = 50 } = {}) => ({
+      query: ({ companyId, transactionType, status, isTemporary, search, page = 0, size = 25 } = {}) => ({
         url: API_ENDPOINTS.sales,
         params: {
           ...(companyId ? { companyId } : {}),
           ...(transactionType ? { transactionType } : {}),
           ...(status ? { status } : {}),
+          ...(isTemporary !== undefined && isTemporary !== null && isTemporary !== "" ? { isTemporary } : {}),
           ...(search ? { search } : {}),
           page,
           size,
         },
       }),
       transformResponse: normalizePageData,
+      keepUnusedDataFor: 5,
       providesTags: (result) =>
         result?.records
           ? [
@@ -86,6 +88,20 @@ export const salesApi = createApi({
       ],
     }),
 
+    updateSale: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `${API_ENDPOINTS.sales}/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: (_result, _err, { id }) => [
+        { type: "Sale", id },
+        { type: "Sale", id: "LIST" },
+        { type: "Stock", id: "SUMMARY" },
+        { type: "Stock", id: "MOVEMENTS" },
+      ],
+    }),
+
     cancelSale: builder.mutation({
       query: ({ id, reason }) => ({
         url: `${API_ENDPOINTS.sales}/${id}/cancel`,
@@ -99,6 +115,14 @@ export const salesApi = createApi({
         { type: "Stock", id: "MOVEMENTS" },
       ],
     }),
+    sendSaleEmail: builder.mutation({
+      query: ({ id, body }) => ({
+        url: `${API_ENDPOINTS.sales}/${id}/send-email`,
+        method: "POST",
+        body,
+      }),
+      transformResponse: unwrapApiEnvelope,
+    }),
   }),
 });
 
@@ -108,6 +132,8 @@ export const {
   useGetSalesQuery,
   useGetSaleByIdQuery,
   useCreateSaleMutation,
+  useUpdateSaleMutation,
   useCancelSaleMutation,
+  useSendSaleEmailMutation,
 } = salesApi;
 

@@ -12,12 +12,9 @@ import java.util.UUID;
 @Repository
 public interface PartyRepository extends JpaRepository<Party, UUID> {
 
-    @Query("SELECT p FROM Party p WHERE p.active = true AND (p.company.id = :companyId OR p.company IS NULL) ORDER BY p.partyName ASC")
-    List<Party> findAccessibleByCompany(@Param("companyId") UUID companyId);
+    @Query("SELECT p FROM Party p WHERE p.company.id = :companyId ORDER BY p.partyName ASC")
+    List<Party> findAllByCompanyId(@Param("companyId") UUID companyId);
 
-    List<Party> findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
-
-    @Query("SELECT p FROM Party p WHERE p.active = true AND p.partyType = :partyType AND (p.company.id = :companyId OR p.company IS NULL) ORDER BY p.partyName ASC")
-    List<Party> findAccessibleByCompanyAndType(@Param("companyId") UUID companyId, @Param("partyType") String partyType);
+    @Query("SELECT p FROM Party p WHERE p.active = true AND p.partyType = :partyType AND p.company.id = :companyId ORDER BY p.partyName ASC")
+    List<Party> findActiveByCompanyAndType(@Param("companyId") UUID companyId, @Param("partyType") String partyType);
 }
-

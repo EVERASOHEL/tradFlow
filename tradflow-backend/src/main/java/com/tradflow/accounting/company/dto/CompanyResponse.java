@@ -31,6 +31,7 @@ public class CompanyResponse {
     private String currencyCode;
     private LocalDate financialYearStart;
     private Boolean active;
+    private Boolean isMaster;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -39,4 +40,10 @@ public class CompanyResponse {
     private String accountNumber;
     private String ifscCode;
     private String upiId;
+
+    // Safe SMTP summary (password is never exposed)
+    private String smtpHost;
+    private Integer smtpPort;
+    private String smtpUsername;
+    private Boolean smtpConfigured;
 }

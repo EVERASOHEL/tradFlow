@@ -25,4 +25,17 @@ export const API_ENDPOINTS = {
   purchases: "/purchases",
   sales: "/sales",
   stock: "/stock",
+  dashboard: "/dashboard",
+  reports: "/reports",
+  settingsGlobal: "/settings/global",
+  finance: {
+    accounts: "/finance/accounts",
+    expenseCategories: "/finance/expense-categories",
+    transactions: "/finance/transactions",
+    summary: "/finance/summary",
+    profitLoss: "/finance/profit-loss",
+    cashBook: "/finance/cash-book",
+    partyStatement: "/finance/party-statement",
+    yearlyAnalytics: "/finance/yearly-analytics",
+  },
 };

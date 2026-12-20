@@ -14,7 +14,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -88,6 +90,33 @@ public class RoleService {
                 .permission(permission)
                 .build();
         rolePermissionRepository.save(rolePermission);
+    }
+
+    @Transactional
+    public RoleResponse setPermissions(UUID roleId, List<UUID> permissionIds) {
+        Role role = findEntity(roleId);
+        Set<UUID> uniqueIds = new LinkedHashSet<>(permissionIds);
+
+        List<RolePermission> existing = rolePermissionRepository.findByRoleId(roleId);
+        rolePermissionRepository.deleteAll(existing);
+        rolePermissionRepository.flush();
+
+        for (UUID permissionId : uniqueIds) {
+            Permission permission = permissionRepository.findById(permissionId)
+                    .orElseThrow(() -> ResourceNotFoundException.of("Permission", permissionId));
+            rolePermissionRepository.save(RolePermission.builder()
+                    .role(role)
+                    .permission(permission)
+                    .build());
+        }
+        return toResponse(role);
+    }
+
+    @Transactional
+    public void removePermission(UUID roleId, UUID permissionId) {
+        findEntity(roleId);
+        rolePermissionRepository.findByRoleIdAndPermissionId(roleId, permissionId)
+                .ifPresent(rolePermissionRepository::delete);
     }
 
     private Role findEntity(UUID id) {

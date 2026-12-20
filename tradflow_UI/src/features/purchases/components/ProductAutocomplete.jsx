@@ -47,9 +47,11 @@ export default function ProductAutocomplete({
   const updatePosition = () => {
     if (inputRef.current) {
       const rect = inputRef.current.getBoundingClientRect();
-      const dropdownHeight = 280;
       const spaceBelow = window.innerHeight - rect.bottom;
-      const openUpwards = spaceBelow < dropdownHeight && rect.top > dropdownHeight;
+      const spaceAbove = rect.top;
+
+      // Prefer opening downwards directly below the input
+      const openUpwards = spaceBelow < 180 && spaceAbove > spaceBelow;
 
       // Keep dropdown within viewport horizontally
       const desiredWidth = Math.max(rect.width, 460);
@@ -59,11 +61,16 @@ export default function ProductAutocomplete({
       }
       if (left < 12) left = 12;
 
+      const maxHeight = openUpwards
+        ? Math.min(280, Math.max(120, spaceAbove - 16))
+        : Math.min(280, Math.max(120, spaceBelow - 16));
+
       setCoords({
-        top: openUpwards ? rect.top - dropdownHeight - 4 : rect.bottom + 4,
+        top: openUpwards ? rect.top - 4 : rect.bottom + 4,
         left,
         width: desiredWidth,
         openUpwards,
+        maxHeight,
       });
     }
   };
@@ -202,12 +209,14 @@ export default function ProductAutocomplete({
         createPortal(
           <div
             ref={dropdownRef}
-            className="product-autocomplete-portal-container"
+            className={`product-autocomplete-portal-container ${coords.openUpwards ? "open-upwards" : "open-downwards"}`}
             style={{
               position: "fixed",
               top: coords.top,
               left: coords.left,
               width: coords.width,
+              maxHeight: coords.maxHeight,
+              transform: coords.openUpwards ? "translateY(-100%)" : "none",
               zIndex: 999999,
             }}
           >

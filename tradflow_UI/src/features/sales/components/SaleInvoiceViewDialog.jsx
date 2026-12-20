@@ -1,7 +1,19 @@
+import { useState } from "react";
 import Button from "../../../components/common/Button/Button";
+import { useActiveCompany } from "../../../hooks/useActiveCompany";
+import SaleInvoicePdfDialog from "./SaleInvoicePdfDialog";
 import "../sales.css";
 
-export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isCancelling }) {
+export default function SaleInvoiceViewDialog({
+  sale,
+  onClose,
+  onCancelSale,
+  onEditSale,
+  isCancelling,
+  onOpenPdf,
+}) {
+  const [showPdf, setShowPdf] = useState(false);
+  const { activeCompany } = useActiveCompany();
   if (!sale) return null;
 
   const formatINR = (val) =>
@@ -21,9 +33,24 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
       ? Number(sale.totalTaxAmount)
       : Number(sale.cgstAmount || 0) + Number(sale.sgstAmount || 0) + Number(sale.igstAmount || 0);
 
+  const sellerCompany = activeCompany || {
+    companyName: sale.companyName || "Active Company",
+  };
+
+  const sellerName = sellerCompany?.tradeName || sellerCompany?.companyName || "Active Company";
+  const sellerAddress = [
+    sellerCompany?.addressLine1,
+    sellerCompany?.addressLine2,
+    sellerCompany?.city,
+    sellerCompany?.pincode,
+    sellerCompany?.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
   return (
-    <div className="sale-modal-overlay" onClick={onClose}>
-      <div className="sale-modal sale-modal--view" onClick={(e) => e.stopPropagation()}>
+    <div className="sale-modal-overlay">
+      <div className="sale-modal sale-modal--view">
         <header className="sale-modal__header">
           <div className="sale-modal__header-left">
             <span className="sale-modal__icon">📄</span>
@@ -50,6 +77,14 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
                 >
                   {isGst ? "GST Sales" : "Non-GST Sales"}
                 </span>
+                {sale.isTemporary && (
+                  <span
+                    className="badge-pill badge-pill--temp"
+                    style={{ marginLeft: 8, verticalAlign: "middle" }}
+                  >
+                    ⏳ Proforma / Temporary (Mock)
+                  </span>
+                )}
               </h2>
               <p className="sale-modal__sub">
                 Date: {invoiceDt} | Customer: {sale.customerName} (
@@ -57,14 +92,113 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
               </p>
             </div>
           </div>
-          <button type="button" className="sale-modal__close" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <button
+              type="button"
+              className="btn-print-invoice-shortcut"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                fontSize: "0.8rem",
+                fontWeight: 600,
+                background: "#0284c7",
+                color: "#ffffff",
+                border: "1px solid #0369a1",
+                padding: "0.35rem 0.75rem",
+                borderRadius: "6px",
+                cursor: "pointer",
+              }}
+              onClick={() => (onOpenPdf ? onOpenPdf(sale) : setShowPdf(true))}
+              title="Open Printable Tax Invoice PDF format"
+            >
+              <span>🖨️</span>
+              <span>Print / PDF Format</span>
+            </button>
+            <button type="button" className="sale-modal__close" onClick={onClose} aria-label="Close">
+              ✕
+            </button>
+          </div>
         </header>
 
         <div className="sale-view-content">
+          {sale.isTemporary && (
+            <div className="sale-temp-alert-banner" style={{ marginBottom: "16px" }}>
+              <span className="temp-alert-icon">⚡</span>
+              <div className="temp-alert-content">
+                <strong>Proforma / Temporary Sales Invoice</strong>
+                <p>This invoice is created off-the-record for temporary viewing/quotation. Zero stock was deducted from warehouse inventory, and these amounts do not reflect in actual company sales turnover.</p>
+              </div>
+            </div>
+          )}
           {/* Compact Top Strip with Rich Hover Popovers */}
           <div className="sale-view-compact-strip">
+            {/* Seller Company Chip */}
+            <div className="view-info-item">
+              <span className="view-info-icon">🏛️</span>
+              <span className="view-info-label">Seller:</span>
+              <strong className="view-info-value">{sellerName}</strong>
+              <span className="view-info-badge">ℹ️ Details</span>
+
+              <div className="view-info-popover">
+                <div className="popover-header">
+                  <span className="popover-badge">Issued By (Seller Company)</span>
+                  <h4 className="popover-name">{sellerCompany?.companyName || sellerName}</h4>
+                  {sellerCompany?.tradeName && sellerCompany.tradeName !== sellerCompany.companyName && (
+                    <div style={{ fontSize: "0.75rem", color: "#64748b" }}>Trade Name: {sellerCompany.tradeName}</div>
+                  )}
+                </div>
+                <div className="popover-body">
+                  <div className="popover-row">
+                    <span className="popover-label">GSTIN:</span>
+                    <span className="popover-val">
+                      {sellerCompany?.gstin ? <strong>{sellerCompany.gstin}</strong> : <em style={{ color: "#94a3b8" }}>Not Configured</em>}
+                    </span>
+                  </div>
+                  {sellerCompany?.pan && (
+                    <div className="popover-row">
+                      <span className="popover-label">PAN:</span>
+                      <span className="popover-val">{sellerCompany.pan}</span>
+                    </div>
+                  )}
+                  {sellerAddress && (
+                    <div className="popover-row">
+                      <span className="popover-label">Address:</span>
+                      <span className="popover-val">{sellerAddress}</span>
+                    </div>
+                  )}
+                  {(sellerCompany?.phone || sellerCompany?.email) && (
+                    <div className="popover-row">
+                      <span className="popover-label">Contact:</span>
+                      <span className="popover-val">
+                        {[sellerCompany?.phone, sellerCompany?.email].filter(Boolean).join(" | ")}
+                      </span>
+                    </div>
+                  )}
+                  {sellerCompany?.bankName && (
+                    <div className="popover-row" style={{ marginTop: "4px", borderTop: "1px dashed #e2e8f0", paddingTop: "4px" }}>
+                      <span className="popover-label">Bank:</span>
+                      <span className="popover-val">
+                        <strong>{sellerCompany.bankName}</strong> {sellerCompany.accountNumber ? `(A/C: ${sellerCompany.accountNumber})` : ""}
+                      </span>
+                    </div>
+                  )}
+                  {activeCompany?.ifscCode && (
+                    <div className="popover-row">
+                      <span className="popover-label">IFSC:</span>
+                      <span className="popover-val"><code>{activeCompany.ifscCode}</code></span>
+                    </div>
+                  )}
+                  {activeCompany?.upiId && (
+                    <div className="popover-row">
+                      <span className="popover-label">UPI ID:</span>
+                      <span className="popover-val" style={{ color: "#0284c7" }}>{activeCompany.upiId}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Customer Chip */}
             <div className="view-info-item">
               <span className="view-info-icon">🏢</span>
@@ -194,7 +328,7 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
                   <th style={{ width: "80px", textAlign: "center" }}>HSN</th>
                   <th style={{ width: "70px", textAlign: "center" }}>Qty</th>
                   <th style={{ width: "85px", textAlign: "right" }}>Unit Price</th>
-                  <th style={{ width: "95px", textAlign: "right" }}>Taxable</th>
+                  <th style={{ width: "95px", textAlign: "right" }}>{isGst ? "Taxable" : "Net Amount"}</th>
                   {isGst && <th style={{ width: "70px", textAlign: "center" }}>GST Rate</th>}
                   {isGst && <th style={{ width: "90px", textAlign: "right" }}>GST Amount</th>}
                   <th style={{ width: "100px", textAlign: "right" }}>Line Total</th>
@@ -280,6 +414,42 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
                 </div>
               </div>
 
+              {/* Company Bank & Remittance Details for Payments */}
+              {(activeCompany?.bankName || activeCompany?.accountNumber || activeCompany?.upiId) && (
+                <div className="sale-view-settlement-card" style={{ marginTop: "10px" }}>
+                  <div className="settlement-card-header">
+                    <span className="settlement-icon">🏦</span>
+                    <strong>Company Bank Details (For Payment Remittance)</strong>
+                  </div>
+                  <div className="settlement-card-grid">
+                    {activeCompany.bankName && (
+                      <div className="settlement-item">
+                        <span className="settlement-label">Bank Name</span>
+                        <span className="settlement-val font-semibold">{activeCompany.bankName}</span>
+                      </div>
+                    )}
+                    {activeCompany.accountNumber && (
+                      <div className="settlement-item">
+                        <span className="settlement-label">Account No</span>
+                        <span className="settlement-val font-semibold">{activeCompany.accountNumber}</span>
+                      </div>
+                    )}
+                    {activeCompany.ifscCode && (
+                      <div className="settlement-item">
+                        <span className="settlement-label">IFSC Code</span>
+                        <span className="settlement-val"><code>{activeCompany.ifscCode}</code></span>
+                      </div>
+                    )}
+                    {activeCompany.upiId && (
+                      <div className="settlement-item">
+                        <span className="settlement-label">UPI ID / VPA</span>
+                        <span className="settlement-val" style={{ color: "#0284c7", fontWeight: 600 }}>{activeCompany.upiId}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {sale.remarks ? (
                 <div className="sale-view-remarks-card">
                   <span className="remarks-label">📝 Remarks / Delivery Notes:</span>
@@ -289,7 +459,9 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
                 <div className="sale-view-terms-card">
                   <span className="terms-label">ℹ️ Terms &amp; Conditions:</span>
                   <p className="terms-content">
-                    Computer generated tax invoice. Goods once sold are subject to standard commercial terms.
+                    {isGst
+                      ? "Computer generated tax invoice. Goods once sold are subject to standard commercial terms."
+                      : "Computer generated commercial bill of supply. Goods once sold are subject to standard commercial terms."}
                   </p>
                 </div>
               )}
@@ -298,7 +470,7 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
             {/* Right Column: Financial Totals */}
             <div className="sale-view-totals">
               <div className="view-tot-row">
-                <span>Taxable Goods Value:</span>
+                <span>{isGst ? "Taxable Goods Value:" : "Goods Net Subtotal:"}</span>
                 <strong>{formatINR(sale.taxableAmount)}</strong>
               </div>
               {isGst && (
@@ -349,6 +521,34 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
         </div>
 
         <footer className="sale-modal__footer">
+          <Button
+            type="button"
+            style={{
+              background: "#0284c7",
+              borderColor: "#0369a1",
+              color: "#ffffff",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+            }}
+            onClick={() => (onOpenPdf ? onOpenPdf(sale) : setShowPdf(true))}
+          >
+            <span>🖨️</span>
+            <span>Print / PDF Format</span>
+          </Button>
+
+          {sale.status !== "CANCELLED" && onEditSale && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onClose();
+                onEditSale(sale);
+              }}
+            >
+              ✏️ Edit Invoice
+            </Button>
+          )}
           {sale.status !== "CANCELLED" && onCancelSale && (
             <Button
               type="button"
@@ -364,6 +564,8 @@ export default function SaleInvoiceViewDialog({ sale, onClose, onCancelSale, isC
           </Button>
         </footer>
       </div>
+
+      {showPdf && <SaleInvoicePdfDialog sale={sale} onClose={() => setShowPdf(false)} />}
     </div>
   );
 }

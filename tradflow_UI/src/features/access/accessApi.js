@@ -35,6 +35,21 @@ export const accessApi = createApi({
       query: ({ id, permissionId }) => ({ url: `${API_ENDPOINTS.roles}/${id}/permissions`, method: "POST", body: { permissionId } }),
       invalidatesTags: (_result, _error, { id }) => [{ type: "Role", id }, { type: "Role", id: "LIST" }],
     }),
+    setRolePermissions: builder.mutation({
+      query: ({ id, permissionIds }) => ({
+        url: `${API_ENDPOINTS.roles}/${id}/permissions`,
+        method: "PUT",
+        body: { permissionIds },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [{ type: "Role", id }, { type: "Role", id: "LIST" }],
+    }),
+    removePermission: builder.mutation({
+      query: ({ id, permissionId }) => ({
+        url: `${API_ENDPOINTS.roles}/${id}/permissions/${permissionId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, { id }) => [{ type: "Role", id }, { type: "Role", id: "LIST" }],
+    }),
     getPermissions: builder.query({
       query: () => API_ENDPOINTS.permissions,
       transformResponse: unwrapApiEnvelope,
@@ -62,7 +77,7 @@ export const accessApi = createApi({
 
 export const {
   useGetRolesQuery, useGetRoleQuery, useCreateRoleMutation, useUpdateRoleMutation,
-  useDeactivateRoleMutation, useAssignPermissionMutation, useGetPermissionsQuery,
-  useGetPermissionQuery, useCreatePermissionMutation, useUpdatePermissionMutation,
-  useDeactivatePermissionMutation,
+  useDeactivateRoleMutation, useAssignPermissionMutation, useSetRolePermissionsMutation,
+  useRemovePermissionMutation, useGetPermissionsQuery, useGetPermissionQuery,
+  useCreatePermissionMutation, useUpdatePermissionMutation, useDeactivatePermissionMutation,
 } = accessApi;

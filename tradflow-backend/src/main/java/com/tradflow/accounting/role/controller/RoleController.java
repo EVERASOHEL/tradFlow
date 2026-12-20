@@ -5,10 +5,10 @@ import com.tradflow.accounting.common.response.ResultJson;
 import com.tradflow.accounting.role.dto.AssignPermissionRequest;
 import com.tradflow.accounting.role.dto.RoleRequest;
 import com.tradflow.accounting.role.dto.RoleResponse;
+import com.tradflow.accounting.role.dto.SetPermissionsRequest;
 import com.tradflow.accounting.role.service.RoleService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -64,5 +64,18 @@ public class RoleController {
                                                                 @Valid @RequestBody AssignPermissionRequest request) {
         roleService.assignPermission(id, request.getPermissionId());
         return CommonResponse.getData((Void) null, "Permission assigned to role");
+    }
+
+    @PutMapping("/{id}/permissions")
+    public ResponseEntity<ResultJson<RoleResponse>> setPermissions(@PathVariable UUID id,
+                                                                   @Valid @RequestBody SetPermissionsRequest request) {
+        return CommonResponse.getData(roleService.setPermissions(id, request.getPermissionIds()), "Permissions updated for role");
+    }
+
+    @DeleteMapping("/{id}/permissions/{permissionId}")
+    public ResponseEntity<ResultJson<Void>> removePermission(@PathVariable UUID id,
+                                                             @PathVariable UUID permissionId) {
+        roleService.removePermission(id, permissionId);
+        return CommonResponse.getData((Void) null, "Permission removed from role");
     }
 }

@@ -3,6 +3,11 @@ package com.tradflow.accounting.user.service;
 import com.tradflow.accounting.common.exception.BadRequestException;
 import com.tradflow.accounting.common.exception.DuplicateResourceException;
 import com.tradflow.accounting.common.exception.ResourceNotFoundException;
+import com.tradflow.accounting.company.dto.CompanySummary;
+import com.tradflow.accounting.company.entity.Company;
+import com.tradflow.accounting.company.entity.UserCompany;
+import com.tradflow.accounting.company.repository.CompanyRepository;
+import com.tradflow.accounting.company.repository.UserCompanyRepository;
 import com.tradflow.accounting.permission.dto.PermissionSummary;
 import com.tradflow.accounting.permission.entity.Permission;
 import com.tradflow.accounting.role.dto.RoleSummary;
@@ -24,9 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -39,6 +46,8 @@ public class UserService {
     private final UserRoleRepository userRoleRepository;
     private final RoleRepository roleRepository;
     private final RolePermissionRepository rolePermissionRepository;
+    private final UserCompanyRepository userCompanyRepository;
+    private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
@@ -64,6 +73,9 @@ public class UserService {
 
         User saved = userRepository.save(user);
         replaceActiveRole(saved, request.getRoleId());
+        if (request.getCompanyIds() != null) {
+            replaceUserCompanies(saved, request.getCompanyIds(), request.getDefaultCompanyId());
+        }
         return toResponse(saved);
     }
 
@@ -106,6 +118,9 @@ public class UserService {
         }
 
         replaceActiveRole(user, request.getRoleId());
+        if (request.getCompanyIds() != null) {
+            replaceUserCompanies(user, request.getCompanyIds(), request.getDefaultCompanyId());
+        }
         return toResponse(userRepository.save(user));
     }
 
@@ -128,6 +143,42 @@ public class UserService {
     public void assignRole(UUID userId, UUID roleId) {
         User user = findEntity(userId);
         replaceActiveRole(user, roleId);
+    }
+
+    private void replaceUserCompanies(User user, List<UUID> companyIds, UUID defaultCompanyId) {
+        Set<UUID> targetIds = new HashSet<>(companyIds);
+        UUID resolvedDefault = (defaultCompanyId != null && targetIds.contains(defaultCompanyId))
+                ? defaultCompanyId
+                : (companyIds.isEmpty() ? null : companyIds.get(0));
+
+        // Deactivate any existing user_companies not in targetIds
+        List<UserCompany> existing = userCompanyRepository.findByUserIdAndActiveTrue(user.getId());
+        for (UserCompany uc : existing) {
+            if (!targetIds.contains(uc.getCompany().getId())) {
+                uc.setActive(false);
+                uc.setIsDefault(false);
+                userCompanyRepository.save(uc);
+            }
+        }
+
+        for (UUID companyId : targetIds) {
+            Company company = companyRepository.findById(companyId)
+                    .orElseThrow(() -> ResourceNotFoundException.of("Company", companyId));
+            UserCompany uc = userCompanyRepository.findByUserIdAndCompanyId(user.getId(), companyId).orElse(null);
+            boolean isDef = companyId.equals(resolvedDefault);
+            if (uc != null) {
+                uc.setActive(true);
+                uc.setIsDefault(isDef);
+                userCompanyRepository.save(uc);
+            } else {
+                userCompanyRepository.save(UserCompany.builder()
+                        .user(user)
+                        .company(company)
+                        .active(true)
+                        .isDefault(isDef)
+                        .build());
+            }
+        }
     }
 
     private void replaceActiveRole(User user, UUID roleId) {
@@ -210,6 +261,18 @@ public class UserService {
             }
         }
 
+        List<CompanySummary> companies = userCompanyRepository.findByUserIdAndActiveTrue(user.getId()).stream()
+                .filter(uc -> uc.getCompany() != null && Boolean.TRUE.equals(uc.getCompany().getActive()))
+                .map(uc -> CompanySummary.builder()
+                        .id(uc.getCompany().getId())
+                        .companyCode(uc.getCompany().getCompanyCode())
+                        .companyName(uc.getCompany().getCompanyName())
+                        .tradeName(uc.getCompany().getTradeName())
+                        .isDefault(Boolean.TRUE.equals(uc.getIsDefault()))
+                        .active(uc.getCompany().getActive())
+                        .build())
+                .toList();
+
         return UserResponse.builder()
                 .id(user.getId())
                 .username(user.getUsername())
@@ -222,6 +285,7 @@ public class UserService {
                 .createdAt(user.getCreatedAt())
                 .roles(roles)
                 .permissions(new ArrayList<>(permissionsById.values()))
+                .companies(companies)
                 .build();
     }
 }

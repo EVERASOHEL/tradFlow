@@ -45,4 +45,10 @@ public class CompanyRequest {
     private String accountNumber;
     private String ifscCode;
     private String upiId;
+
+    // Optional SMTP settings (for emailing invoices)
+    private String smtpHost;
+    private Integer smtpPort;
+    private String smtpUsername;
+    private String smtpPassword;
 }

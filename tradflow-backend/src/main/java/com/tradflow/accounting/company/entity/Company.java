@@ -83,6 +83,10 @@ public class Company extends Auditable {
     @Column(name = "active", nullable = false)
     private Boolean active = true;
 
+    @Builder.Default
+    @Column(name = "is_master", nullable = false)
+    private Boolean isMaster = false;
+
     @Column(name = "bank_name", length = 100)
     private String bankName;
 
@@ -94,4 +98,16 @@ public class Company extends Auditable {
 
     @Column(name = "upi_id", length = 100)
     private String upiId;
+
+    @Column(name = "smtp_host", length = 150)
+    private String smtpHost;
+
+    @Column(name = "smtp_port")
+    private Integer smtpPort;
+
+    @Column(name = "smtp_username", length = 150)
+    private String smtpUsername;
+
+    @Column(name = "smtp_password", length = 255)
+    private String smtpPassword;
 }

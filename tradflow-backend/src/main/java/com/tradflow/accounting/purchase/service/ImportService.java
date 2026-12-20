@@ -34,6 +34,11 @@ public class ImportService {
 
     @Transactional(readOnly = true)
     public Page<ImportResponse> getPage(UUID companyId, String search, String status, Pageable pageable) {
+        return getPage(companyId, search, status, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ImportResponse> getPage(UUID companyId, String search, String status, String shipmentMode, Pageable pageable) {
         Specification<ImportShipment> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
 
@@ -45,12 +50,18 @@ public class ImportService {
                 predicates.add(cb.equal(cb.upper(root.get("status")), status.trim().toUpperCase()));
             }
 
+            if (shipmentMode != null && !shipmentMode.trim().isEmpty()) {
+                predicates.add(cb.equal(cb.upper(root.get("shipmentMode")), shipmentMode.trim().toUpperCase()));
+            }
+
             if (search != null && !search.trim().isEmpty()) {
                 String pattern = "%" + search.trim().toLowerCase() + "%";
                 Predicate numMatch = cb.like(cb.lower(root.get("importNumber")), pattern);
                 Predicate remarksMatch = cb.like(cb.lower(root.get("remarks")), pattern);
+                Predicate containerMatch = cb.like(cb.lower(root.get("containerNumber")), pattern);
+                Predicate blMatch = cb.like(cb.lower(root.get("blNumber")), pattern);
                 Predicate supplierMatch = cb.like(cb.lower(root.get("supplier").get("partyName")), pattern);
-                predicates.add(cb.or(numMatch, remarksMatch, supplierMatch));
+                predicates.add(cb.or(numMatch, remarksMatch, containerMatch, blMatch, supplierMatch));
             }
 
             return cb.and(predicates.toArray(new Predicate[0]));
@@ -80,45 +91,22 @@ public class ImportService {
                     .orElseThrow(() -> new ResourceNotFoundException("Supplier not found: " + request.getSupplierId()));
         }
 
-        // Automatic financial calculations
+        String mode = normalizeShipmentMode(request.getShipmentMode());
+        boolean isFcl = "FCL".equals(mode);
+        Integer containerCount = isFcl
+                ? (request.getContainerCount() != null && request.getContainerCount() > 0 ? request.getContainerCount() : 1)
+                : 0;
+        String containerSize = isFcl
+                ? (request.getContainerSize() != null && !request.getContainerSize().isBlank() ? request.getContainerSize().trim().toUpperCase() : "20FT")
+                : null;
+
         BigDecimal totalRmb = request.getTotalRmb() != null ? request.getTotalRmb() : request.getRmbPrice();
         BigDecimal exchangeRate = request.getExchangeRate() != null ? request.getExchangeRate() : BigDecimal.ZERO;
-
-        BigDecimal totalPurchaseValue = request.getTotalPurchaseValue();
-        if ((totalPurchaseValue == null || totalPurchaseValue.compareTo(BigDecimal.ZERO) == 0)
-                && totalRmb != null && exchangeRate.compareTo(BigDecimal.ZERO) > 0) {
-            totalPurchaseValue = totalRmb.multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP);
-        }
-        if (totalPurchaseValue == null) totalPurchaseValue = BigDecimal.ZERO;
-
-        BigDecimal agentCharges = request.getAgentCharges();
-        String agentFeeBasis = request.getAgentFeeBasis() != null ? request.getAgentFeeBasis() : "PER_RMB";
-        BigDecimal agentRate = request.getAgentRate();
-        if (agentRate == null && request.getAgentRatePerRmb() != null) {
-            agentRate = request.getAgentRatePerRmb();
-        }
-
-        if ((agentCharges == null || agentCharges.compareTo(BigDecimal.ZERO) == 0) && agentRate != null) {
-            if ("PER_RMB".equalsIgnoreCase(agentFeeBasis) && totalRmb != null) {
-                agentCharges = totalRmb.multiply(agentRate).setScale(2, RoundingMode.HALF_UP);
-            }
-        }
-        if (agentCharges == null) agentCharges = BigDecimal.ZERO;
-
+        String agentFeeBasis = request.getAgentFeeBasis() != null && !request.getAgentFeeBasis().isBlank()
+                ? request.getAgentFeeBasis().trim().toUpperCase()
+                : "FLAT";
+        BigDecimal agentRate = request.getAgentRate() != null ? request.getAgentRate() : request.getAgentRatePerRmb();
         BigDecimal advancePercentage = request.getAdvancePercentage() != null ? request.getAdvancePercentage() : new BigDecimal("30.00");
-        BigDecimal advanceAmount = request.getAdvanceAmount();
-        if ((advanceAmount == null || advanceAmount.compareTo(BigDecimal.ZERO) == 0) && totalPurchaseValue.compareTo(BigDecimal.ZERO) > 0) {
-            advanceAmount = totalPurchaseValue.multiply(advancePercentage).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-        }
-        if (advanceAmount == null) advanceAmount = BigDecimal.ZERO;
-
-        BigDecimal transport = request.getTransportationExpense() != null ? request.getTransportationExpense() : BigDecimal.ZERO;
-        BigDecimal importExpense = request.getTotalImportExpense() != null ? request.getTotalImportExpense() : BigDecimal.ZERO;
-
-        BigDecimal landedCost = request.getLandedCost();
-        if (landedCost == null || landedCost.compareTo(BigDecimal.ZERO) == 0) {
-            landedCost = totalPurchaseValue.add(agentCharges).add(transport).add(importExpense);
-        }
 
         ImportShipment shipment = ImportShipment.builder()
                 .company(company)
@@ -126,21 +114,25 @@ public class ImportService {
                 .supplier(supplier)
                 .orderDate(request.getOrderDate())
                 .currencyCode(request.getCurrencyCode() != null ? request.getCurrencyCode() : "CNY")
+                .shipmentMode(mode)
+                .containerSize(containerSize)
+                .containerCount(containerCount)
+                .containerNumber(trimOrNull(request.getContainerNumber()))
+                .blNumber(trimOrNull(request.getBlNumber()))
+                .totalCbm(request.getTotalCbm())
+                .totalWeightKg(request.getTotalWeightKg())
                 .rmbPrice(request.getRmbPrice())
                 .exchangeRate(exchangeRate)
                 .totalRmb(totalRmb)
-                .totalPurchaseValue(totalPurchaseValue)
                 .agentFeeBasis(agentFeeBasis)
                 .agentRate(agentRate)
-                .agentRatePerRmb(request.getAgentRatePerRmb() != null ? request.getAgentRatePerRmb() : ("PER_RMB".equalsIgnoreCase(agentFeeBasis) ? agentRate : null))
-                .agentRatePerKg(request.getAgentRatePerKg() != null ? request.getAgentRatePerKg() : ("PER_KG".equalsIgnoreCase(agentFeeBasis) ? agentRate : null))
-                .agentRatePerCbm(request.getAgentRatePerCbm() != null ? request.getAgentRatePerCbm() : ("PER_CBM".equalsIgnoreCase(agentFeeBasis) ? agentRate : null))
-                .agentCharges(agentCharges)
+                .agentRatePerRmb(request.getAgentRatePerRmb() != null ? request.getAgentRatePerRmb() : ("PER_RMB".equals(agentFeeBasis) ? agentRate : null))
+                .agentRatePerKg(request.getAgentRatePerKg() != null ? request.getAgentRatePerKg() : ("PER_KG".equals(agentFeeBasis) ? agentRate : null))
+                .agentRatePerCbm(request.getAgentRatePerCbm() != null ? request.getAgentRatePerCbm() : ("PER_CBM".equals(agentFeeBasis) ? agentRate : null))
                 .totalBoxes(request.getTotalBoxes() != null ? request.getTotalBoxes() : 0)
                 .silverRate(request.getSilverRate())
                 .copperRate(request.getCopperRate())
                 .advancePercentage(advancePercentage)
-                .advanceAmount(advanceAmount)
                 .productionReadyDate(request.getProductionReadyDate())
                 .packingListDate(request.getPackingListDate())
                 .goodsLoadingDate(request.getGoodsLoadingDate())
@@ -148,13 +140,20 @@ public class ImportService {
                 .warehouseArrivalDate(request.getWarehouseArrivalDate())
                 .customsStatus(request.getCustomsStatus())
                 .holdReason(request.getHoldReason())
-                .transportationExpense(transport)
-                .totalImportExpense(importExpense)
-                .landedCost(landedCost)
+                .transportationExpense(request.getTransportationExpense() != null ? request.getTransportationExpense() : BigDecimal.ZERO)
+                .totalImportExpense(request.getTotalImportExpense() != null ? request.getTotalImportExpense() : BigDecimal.ZERO)
                 .status(request.getStatus() != null ? request.getStatus().toUpperCase() : "ORDERED")
                 .remarks(request.getRemarks())
                 .createdBy(currentUser)
                 .build();
+
+        recomputeFinancials(
+                shipment,
+                request.getTotalPurchaseValue(),
+                request.getAgentCharges(),
+                request.getAdvanceAmount(),
+                request.getLandedCost()
+        );
 
         return toResponse(importRepository.save(shipment));
     }
@@ -165,38 +164,43 @@ public class ImportService {
                 .orElseThrow(() -> new ResourceNotFoundException("Import shipment not found: " + id));
 
         if (request.getOrderDate() != null) shipment.setOrderDate(request.getOrderDate());
+        if (request.getShipmentMode() != null && !request.getShipmentMode().isBlank()) {
+            String mode = normalizeShipmentMode(request.getShipmentMode());
+            shipment.setShipmentMode(mode);
+            if ("LCL".equals(mode)) {
+                shipment.setContainerCount(0);
+                shipment.setContainerSize(null);
+            } else if (shipment.getContainerCount() == null || shipment.getContainerCount() <= 0) {
+                shipment.setContainerCount(1);
+            }
+        }
+        if (request.getContainerSize() != null) {
+            shipment.setContainerSize(trimOrNull(request.getContainerSize()));
+        }
+        if (request.getContainerCount() != null) {
+            shipment.setContainerCount("FCL".equalsIgnoreCase(shipment.getShipmentMode())
+                    ? Math.max(request.getContainerCount(), 1)
+                    : Math.max(request.getContainerCount(), 0));
+        }
+        if (request.getContainerNumber() != null) shipment.setContainerNumber(trimOrNull(request.getContainerNumber()));
+        if (request.getBlNumber() != null) shipment.setBlNumber(trimOrNull(request.getBlNumber()));
+        if (request.getTotalCbm() != null) shipment.setTotalCbm(request.getTotalCbm());
+        if (request.getTotalWeightKg() != null) shipment.setTotalWeightKg(request.getTotalWeightKg());
+
         if (request.getRmbPrice() != null) shipment.setRmbPrice(request.getRmbPrice());
         if (request.getExchangeRate() != null) shipment.setExchangeRate(request.getExchangeRate());
         if (request.getTotalRmb() != null) shipment.setTotalRmb(request.getTotalRmb());
 
-        if (request.getTotalPurchaseValue() != null) {
-            shipment.setTotalPurchaseValue(request.getTotalPurchaseValue());
-        } else if (shipment.getTotalRmb() != null && shipment.getExchangeRate() != null && shipment.getExchangeRate().compareTo(BigDecimal.ZERO) > 0) {
-            shipment.setTotalPurchaseValue(shipment.getTotalRmb().multiply(shipment.getExchangeRate()).setScale(2, RoundingMode.HALF_UP));
-        }
-
-        if (request.getAgentFeeBasis() != null) shipment.setAgentFeeBasis(request.getAgentFeeBasis());
+        if (request.getAgentFeeBasis() != null) shipment.setAgentFeeBasis(request.getAgentFeeBasis().trim().toUpperCase());
         if (request.getAgentRate() != null) shipment.setAgentRate(request.getAgentRate());
         if (request.getAgentRatePerRmb() != null) shipment.setAgentRatePerRmb(request.getAgentRatePerRmb());
         if (request.getAgentRatePerKg() != null) shipment.setAgentRatePerKg(request.getAgentRatePerKg());
         if (request.getAgentRatePerCbm() != null) shipment.setAgentRatePerCbm(request.getAgentRatePerCbm());
         if (request.getTotalBoxes() != null) shipment.setTotalBoxes(request.getTotalBoxes());
 
-        if (request.getAgentCharges() != null) {
-            shipment.setAgentCharges(request.getAgentCharges());
-        } else if (shipment.getAgentRate() != null) {
-            String basis = shipment.getAgentFeeBasis() != null ? shipment.getAgentFeeBasis() : "PER_RMB";
-            if ("PER_RMB".equalsIgnoreCase(basis) && shipment.getTotalRmb() != null) {
-                shipment.setAgentCharges(shipment.getTotalRmb().multiply(shipment.getAgentRate()).setScale(2, RoundingMode.HALF_UP));
-            }
-        } else if (shipment.getTotalRmb() != null && shipment.getAgentRatePerRmb() != null) {
-            shipment.setAgentCharges(shipment.getTotalRmb().multiply(shipment.getAgentRatePerRmb()).setScale(2, RoundingMode.HALF_UP));
-        }
-
         if (request.getSilverRate() != null) shipment.setSilverRate(request.getSilverRate());
         if (request.getCopperRate() != null) shipment.setCopperRate(request.getCopperRate());
         if (request.getAdvancePercentage() != null) shipment.setAdvancePercentage(request.getAdvancePercentage());
-        if (request.getAdvanceAmount() != null) shipment.setAdvanceAmount(request.getAdvanceAmount());
 
         if (request.getProductionReadyDate() != null) shipment.setProductionReadyDate(request.getProductionReadyDate());
         if (request.getPackingListDate() != null) shipment.setPackingListDate(request.getPackingListDate());
@@ -209,22 +213,93 @@ public class ImportService {
         if (request.getTransportationExpense() != null) shipment.setTransportationExpense(request.getTransportationExpense());
         if (request.getTotalImportExpense() != null) shipment.setTotalImportExpense(request.getTotalImportExpense());
 
-        // Recompute Landed Cost
-        BigDecimal totalPurchase = shipment.getTotalPurchaseValue() != null ? shipment.getTotalPurchaseValue() : BigDecimal.ZERO;
-        BigDecimal agent = shipment.getAgentCharges() != null ? shipment.getAgentCharges() : BigDecimal.ZERO;
-        BigDecimal transport = shipment.getTransportationExpense() != null ? shipment.getTransportationExpense() : BigDecimal.ZERO;
-        BigDecimal expense = shipment.getTotalImportExpense() != null ? shipment.getTotalImportExpense() : BigDecimal.ZERO;
-
-        if (request.getLandedCost() != null) {
-            shipment.setLandedCost(request.getLandedCost());
-        } else {
-            shipment.setLandedCost(totalPurchase.add(agent).add(transport).add(expense));
-        }
+        recomputeFinancials(
+                shipment,
+                request.getTotalPurchaseValue(),
+                request.getAgentCharges(),
+                request.getAdvanceAmount(),
+                request.getLandedCost()
+        );
 
         if (request.getStatus() != null) shipment.setStatus(request.getStatus().toUpperCase());
         if (request.getRemarks() != null) shipment.setRemarks(request.getRemarks());
 
         return toResponse(importRepository.save(shipment));
+    }
+
+    private String normalizeShipmentMode(String rawMode) {
+        if (rawMode == null || rawMode.isBlank()) {
+            return "LCL";
+        }
+        String normalized = rawMode.trim().toUpperCase();
+        if (!"LCL".equals(normalized) && !"FCL".equals(normalized)) {
+            throw new IllegalArgumentException("Unsupported shipment mode: " + rawMode + ". Allowed: LCL, FCL");
+        }
+        return normalized;
+    }
+
+    private String trimOrNull(String val) {
+        if (val == null || val.isBlank()) return null;
+        return val.trim();
+    }
+
+    private void recomputeFinancials(
+            ImportShipment shipment,
+            BigDecimal explicitPurchaseValue,
+            BigDecimal explicitAgentCharges,
+            BigDecimal explicitAdvanceAmount,
+            BigDecimal explicitLandedCost
+    ) {
+        BigDecimal totalRmb = shipment.getTotalRmb();
+        BigDecimal exchangeRate = shipment.getExchangeRate() != null ? shipment.getExchangeRate() : BigDecimal.ZERO;
+
+        BigDecimal purchaseVal = explicitPurchaseValue;
+        if ((purchaseVal == null || purchaseVal.compareTo(BigDecimal.ZERO) == 0)
+                && totalRmb != null && exchangeRate.compareTo(BigDecimal.ZERO) > 0) {
+            purchaseVal = totalRmb.multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (purchaseVal == null) {
+            purchaseVal = shipment.getTotalPurchaseValue() != null ? shipment.getTotalPurchaseValue() : BigDecimal.ZERO;
+        }
+        shipment.setTotalPurchaseValue(purchaseVal);
+
+        BigDecimal agentCharges = explicitAgentCharges;
+        String basis = shipment.getAgentFeeBasis() != null ? shipment.getAgentFeeBasis().toUpperCase() : "FLAT";
+        BigDecimal rate = shipment.getAgentRate();
+        if ((agentCharges == null || agentCharges.compareTo(BigDecimal.ZERO) == 0) && rate != null && rate.compareTo(BigDecimal.ZERO) > 0) {
+            agentCharges = switch (basis) {
+                case "PER_RMB" -> totalRmb != null ? totalRmb.multiply(rate).setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+                case "PER_CBM" -> shipment.getTotalCbm() != null ? shipment.getTotalCbm().multiply(rate).setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+                case "PER_KG" -> shipment.getTotalWeightKg() != null ? shipment.getTotalWeightKg().multiply(rate).setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+                case "PER_CONTAINER" -> BigDecimal.valueOf(Math.max(shipment.getContainerCount() != null ? shipment.getContainerCount() : 1, 1))
+                        .multiply(rate).setScale(2, RoundingMode.HALF_UP);
+                default -> rate.setScale(2, RoundingMode.HALF_UP);
+            };
+        } else if (agentCharges == null && totalRmb != null && shipment.getAgentRatePerRmb() != null) {
+            agentCharges = totalRmb.multiply(shipment.getAgentRatePerRmb()).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (agentCharges == null) {
+            agentCharges = shipment.getAgentCharges() != null ? shipment.getAgentCharges() : BigDecimal.ZERO;
+        }
+        shipment.setAgentCharges(agentCharges);
+
+        BigDecimal advPct = shipment.getAdvancePercentage() != null ? shipment.getAdvancePercentage() : new BigDecimal("30.00");
+        BigDecimal advAmt = explicitAdvanceAmount;
+        if ((advAmt == null || advAmt.compareTo(BigDecimal.ZERO) == 0) && purchaseVal.compareTo(BigDecimal.ZERO) > 0) {
+            advAmt = purchaseVal.multiply(advPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        }
+        if (advAmt == null) {
+            advAmt = shipment.getAdvanceAmount() != null ? shipment.getAdvanceAmount() : BigDecimal.ZERO;
+        }
+        shipment.setAdvanceAmount(advAmt);
+
+        BigDecimal transport = shipment.getTransportationExpense() != null ? shipment.getTransportationExpense() : BigDecimal.ZERO;
+        BigDecimal expense = shipment.getTotalImportExpense() != null ? shipment.getTotalImportExpense() : BigDecimal.ZERO;
+        if (explicitLandedCost != null && explicitLandedCost.compareTo(BigDecimal.ZERO) > 0) {
+            shipment.setLandedCost(explicitLandedCost);
+        } else {
+            shipment.setLandedCost(purchaseVal.add(agentCharges).add(transport).add(expense));
+        }
     }
 
     @Transactional
@@ -245,6 +320,13 @@ public class ImportService {
                 .supplierCountry(s.getSupplier() != null ? s.getSupplier().getCountry() : null)
                 .orderDate(s.getOrderDate())
                 .currencyCode(s.getCurrencyCode())
+                .shipmentMode(s.getShipmentMode() != null ? s.getShipmentMode() : "LCL")
+                .containerSize(s.getContainerSize())
+                .containerCount(s.getContainerCount() != null ? s.getContainerCount() : 0)
+                .containerNumber(s.getContainerNumber())
+                .blNumber(s.getBlNumber())
+                .totalCbm(s.getTotalCbm())
+                .totalWeightKg(s.getTotalWeightKg())
                 .rmbPrice(s.getRmbPrice())
                 .exchangeRate(s.getExchangeRate())
                 .totalRmb(s.getTotalRmb())

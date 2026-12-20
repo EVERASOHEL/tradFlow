@@ -97,6 +97,10 @@ public class Sale extends Auditable {
     @Column(name = "status", nullable = false, length = 30)
     private String status = "CONFIRMED"; // 'CONFIRMED', 'CANCELLED'
 
+    @Builder.Default
+    @Column(name = "is_temporary", nullable = false)
+    private Boolean isTemporary = false;
+
     @Column(name = "remarks")
     private String remarks;
 

@@ -6,6 +6,11 @@ import com.tradflow.accounting.auth.dto.LoginResponse;
 import com.tradflow.accounting.common.exception.BadRequestException;
 import com.tradflow.accounting.common.exception.ResourceNotFoundException;
 import com.tradflow.accounting.common.exception.UnauthorizedException;
+import com.tradflow.accounting.company.dto.CompanySummary;
+import com.tradflow.accounting.company.entity.Company;
+import com.tradflow.accounting.company.entity.UserCompany;
+import com.tradflow.accounting.company.repository.CompanyRepository;
+import com.tradflow.accounting.company.repository.UserCompanyRepository;
 import com.tradflow.accounting.security.authorization.CustomUserDetailsService;
 import com.tradflow.accounting.security.context.SecurityUser;
 import com.tradflow.accounting.security.jwt.JwtProperties;
@@ -28,6 +33,8 @@ public class AuthService {
     private static final int MAX_FAILED_ATTEMPTS = 5;
 
     private final UserRepository userRepository;
+    private final UserCompanyRepository userCompanyRepository;
+    private final CompanyRepository companyRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final CustomUserDetailsService userDetailsService;
@@ -68,6 +75,7 @@ public class AuthService {
                 .expiresInMs(jwtProperties.getAccessTokenExpiryMs())
                 .roles(List.copyOf(securityUser.getRoleCodes()))
                 .permissions(List.copyOf(securityUser.getPermissionCodes()))
+                .companies(resolveUserCompanies(securityUser))
                 .build();
     }
 
@@ -98,6 +106,25 @@ public class AuthService {
                 .expiresInMs(jwtProperties.getAccessTokenExpiryMs())
                 .roles(List.copyOf(securityUser.getRoleCodes()))
                 .permissions(List.copyOf(securityUser.getPermissionCodes()))
+                .companies(resolveUserCompanies(securityUser))
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public LoginResponse getCurrentUser(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> ResourceNotFoundException.of("User", userId));
+        if (!Boolean.TRUE.equals(user.getActive()) || Boolean.TRUE.equals(user.getAccountLocked())) {
+            throw new UnauthorizedException("Account is inactive or locked");
+        }
+        SecurityUser securityUser = userDetailsService.buildSecurityUser(user);
+        return LoginResponse.builder()
+                .userId(user.getId())
+                .username(user.getUsername())
+                .fullName(user.getFullName())
+                .roles(List.copyOf(securityUser.getRoleCodes()))
+                .permissions(List.copyOf(securityUser.getPermissionCodes()))
+                .companies(resolveUserCompanies(securityUser))
                 .build();
     }
 
@@ -113,6 +140,37 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setPasswordChangedAt(LocalDateTime.now());
         userRepository.save(user);
+    }
+
+    private List<CompanySummary> resolveUserCompanies(SecurityUser securityUser) {
+        boolean isAdmin = securityUser.getRoleCodes().stream()
+                .anyMatch(r -> "ADMIN".equalsIgnoreCase(r));
+        if (isAdmin) {
+            return companyRepository.findByActiveTrueOrderByCompanyNameAsc().stream()
+                    .map(c -> CompanySummary.builder()
+                            .id(c.getId())
+                            .companyCode(c.getCompanyCode())
+                            .companyName(c.getCompanyName())
+                            .tradeName(c.getTradeName())
+                            .isDefault(false)
+                            .active(c.getActive())
+                            .build())
+                    .toList();
+        }
+        return userCompanyRepository.findByUserIdAndActiveTrue(securityUser.getUserId()).stream()
+                .filter(uc -> uc.getCompany() != null && Boolean.TRUE.equals(uc.getCompany().getActive()))
+                .map(uc -> {
+                    Company c = uc.getCompany();
+                    return CompanySummary.builder()
+                            .id(c.getId())
+                            .companyCode(c.getCompanyCode())
+                            .companyName(c.getCompanyName())
+                            .tradeName(c.getTradeName())
+                            .isDefault(Boolean.TRUE.equals(uc.getIsDefault()))
+                            .active(c.getActive())
+                            .build();
+                })
+                .toList();
     }
 
     private void registerFailedLogin(User user) {

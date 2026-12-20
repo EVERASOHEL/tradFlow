@@ -43,6 +43,29 @@ public class ImportShipment extends Auditable {
     @Column(name = "currency_code", nullable = false, length = 10)
     private String currencyCode = "CNY";
 
+    @Builder.Default
+    @Column(name = "shipment_mode", nullable = false, length = 10)
+    private String shipmentMode = "LCL"; // LCL or FCL
+
+    @Column(name = "container_size", length = 20)
+    private String containerSize; // e.g. 20FT, 40FT, 40HC (for FCL)
+
+    @Builder.Default
+    @Column(name = "container_count", nullable = false)
+    private Integer containerCount = 0;
+
+    @Column(name = "container_number", length = 60)
+    private String containerNumber;
+
+    @Column(name = "bl_number", length = 60)
+    private String blNumber;
+
+    @Column(name = "total_cbm", precision = 12, scale = 3)
+    private BigDecimal totalCbm;
+
+    @Column(name = "total_weight_kg", precision = 12, scale = 2)
+    private BigDecimal totalWeightKg;
+
     @Column(name = "rmb_price", precision = 18, scale = 4)
     private BigDecimal rmbPrice;
 

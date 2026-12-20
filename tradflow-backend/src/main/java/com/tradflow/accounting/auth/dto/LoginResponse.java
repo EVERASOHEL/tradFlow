@@ -1,5 +1,6 @@
 package com.tradflow.accounting.auth.dto;
 
+import com.tradflow.accounting.company.dto.CompanySummary;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,4 +23,5 @@ public class LoginResponse {
     private long expiresInMs;
     private List<String> roles;
     private List<String> permissions;
+    private List<CompanySummary> companies;
 }

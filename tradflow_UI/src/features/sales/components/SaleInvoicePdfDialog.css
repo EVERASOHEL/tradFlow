@@ -1,0 +1,749 @@
+/* ============================================================
+   TALLY-STYLE GST TAX INVOICE PREVIEW & A4 MULTI-PAGE PRINT CSS
+   ============================================================ */
+
+.invoice-pdf-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(5px);
+  display: block;
+  overflow-y: auto;
+  padding: 0.75rem 1rem 2rem;
+  box-sizing: border-box;
+}
+
+.invoice-pdf-workspace {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.15rem;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+/* Sleek Left Control Sidebar */
+.invoice-pdf-toolbar {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 100000;
+  flex: 0 0 236px;
+  width: 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+  color: #f8fafc;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.55);
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.invoice-sidebar-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.invoice-sidebar-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.invoice-round-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(51, 65, 85, 0.85);
+  color: #f8fafc;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.invoice-round-close-btn:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+.invoice-sidebar-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.invoice-sidebar-meta {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  font-weight: 500;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.invoice-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.invoice-sidebar-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.invoice-copy-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  background: rgba(15, 23, 42, 0.55);
+  padding: 0.3rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.invoice-copy-btn {
+  width: 100%;
+  text-align: left;
+  border: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.invoice-sidebar-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.invoice-action-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.invoice-action-btn:hover {
+  filter: brightness(1.08);
+}
+
+.invoice-pdf-pages-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  flex: 0 0 auto;
+}
+
+/* Individual A4 Page */
+.invoice-pdf-page {
+  width: 210mm;
+  min-height: 297mm;
+  background: #ffffff;
+  color: #000000;
+  padding: 8mm 10mm;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  font-family: "Times New Roman", Times, Georgia, serif;
+  font-size: 11px;
+  line-height: 1.25;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Title Banner Above Outer Frame */
+.tally-top-title-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  margin-bottom: 3px;
+  min-height: 20px;
+}
+
+.tally-top-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #000000;
+  margin: 0;
+}
+
+.tally-copy-label {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 11px;
+  font-weight: 400;
+  color: #000000;
+  text-align: right;
+}
+
+/* Outer Border Frame */
+.tally-outer-frame {
+  border: 1px solid #000000;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  box-sizing: border-box;
+}
+
+/* Top Split Box: Seller/Buyer (Left) + Meta Grid (Right) */
+.tally-header-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.tally-header-left-cell {
+  width: 50%;
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  vertical-align: top;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.tally-header-right-cell {
+  width: 50%;
+  border-bottom: 1px solid #000000;
+  vertical-align: top;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.tally-seller-box {
+  padding: 3px 5px 5px;
+  border-bottom: 1px solid #000000;
+  flex: 0 0 auto;
+}
+
+.tally-seller-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.tally-seller-addr {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  white-space: pre-line;
+}
+
+.tally-kv-line {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.22;
+}
+
+.tally-kv-line.normal {
+  font-weight: 400;
+}
+
+.tally-buyer-box {
+  padding: 3px 5px 6px;
+  flex: 1;
+}
+
+.tally-buyer-heading {
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.tally-buyer-name {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.22;
+}
+
+.tally-buyer-addr {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.22;
+  word-break: break-word;
+}
+
+/* Right Column Meta Table */
+.tally-meta-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.tally-meta-table td {
+  vertical-align: top;
+  padding: 2px 4px;
+  font-size: 10.5px;
+  line-height: 1.22;
+  border-bottom: 1px solid #000000;
+  box-sizing: border-box;
+}
+
+.tally-meta-table tr:not(.tally-meta-open) td:first-child {
+  border-right: 1px solid #000000;
+}
+
+.tally-meta-table tr.tally-meta-tall td {
+  height: 31px;
+}
+
+.tally-meta-table tr.tally-meta-compact td {
+  height: 16px;
+  padding: 1.5px 4px;
+}
+
+.tally-meta-table tr.tally-meta-open td {
+  border-bottom: none;
+  padding: 2px 4px;
+}
+
+.tally-meta-label {
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.tally-meta-val {
+  font-size: 11px;
+  font-weight: 700;
+  margin-top: 1px;
+  word-break: break-word;
+}
+
+/* Items Table Section */
+.tally-items-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.tally-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  flex: 1;
+  height: 100%;
+}
+
+.tally-items-table thead tr {
+  height: 28px;
+}
+
+.tally-items-table th {
+  font-size: 11px;
+  font-weight: 400;
+  text-align: center;
+  vertical-align: middle;
+  padding: 3px 4px;
+  border-bottom: 1px solid #000000;
+  border-right: 1px solid #000000;
+  line-height: 1.15;
+}
+
+.tally-items-table th:last-child,
+.tally-items-table td:last-child {
+  border-right: none;
+}
+
+.tally-items-table td {
+  font-size: 11px;
+  padding: 1.5px 4px;
+  border-right: 1px solid #000000;
+  vertical-align: top;
+  line-height: 1.24;
+}
+
+.tally-col-sno {
+  width: 4%;
+  text-align: center;
+}
+
+.tally-col-desc {
+  width: 46%;
+  text-align: left;
+}
+
+.tally-col-hsn {
+  width: 12%;
+  text-align: center;
+}
+
+.tally-col-qty {
+  width: 10%;
+  text-align: right;
+}
+
+.tally-col-rate {
+  width: 10%;
+  text-align: right;
+}
+
+.tally-col-per {
+  width: 6%;
+  text-align: center;
+}
+
+.tally-col-amt {
+  width: 12%;
+  text-align: right;
+}
+
+.tally-item-row {
+  height: 18px;
+}
+
+.tally-item-row td {
+  font-weight: 700;
+}
+
+.tally-item-row td.col-sno-cell,
+.tally-item-row td.col-hsn-cell,
+.tally-item-row td.col-per-cell {
+  font-weight: 400;
+}
+
+.tally-gap-row {
+  height: 18px;
+}
+
+.tally-gap-row td {
+  height: 18px;
+  padding: 0 4px;
+}
+
+.tally-spacer-row {
+  height: 100%;
+}
+
+.tally-spacer-row td {
+  height: 100%;
+  min-height: 12px;
+}
+
+.tally-tax-row {
+  height: 18px;
+}
+
+.tally-tax-row td {
+  font-weight: 700;
+  padding: 1.5px 4px;
+}
+
+.tally-tax-name {
+  text-align: left !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tally-tax-label-inner {
+  width: 118px;
+  margin-left: auto;
+  padding-right: 12px;
+  text-align: left;
+  box-sizing: border-box;
+}
+
+.tally-total-row {
+  height: 22px;
+}
+
+.tally-total-row td {
+  border-top: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  padding: 2.5px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* Amount Chargeable Row */
+.tally-words-block {
+  padding: 3px 5px 4px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.tally-words-label {
+  font-weight: 400;
+}
+
+.tally-words-value {
+  font-weight: 700;
+}
+
+/* HSN/SAC Summary Table */
+.tally-hsn-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border-top: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+}
+
+.tally-hsn-table th,
+.tally-hsn-table td {
+  border-right: 1px solid #000000;
+  border-bottom: 1px solid #000000;
+  padding: 1.5px 4px;
+  font-size: 10.5px;
+  line-height: 1.2;
+}
+
+.tally-hsn-table .hsn-last-col,
+.tally-hsn-table td:last-child {
+  border-right: none;
+}
+
+.tally-hsn-table tr:last-child td {
+  border-bottom: none;
+}
+
+.tally-hsn-table th {
+  font-weight: 400;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.tally-hsn-table td {
+  font-weight: 700;
+}
+
+.tally-hsn-table td.num {
+  text-align: right;
+}
+
+.tally-hsn-table td.center {
+  text-align: center;
+}
+
+/* Footer Area (Tax words + Bank Details + PAN + Declaration + Signatory) */
+.tally-tax-words-row {
+  padding: 4px 5px 6px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.tally-bank-wrap {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 6px 4px;
+}
+
+.tally-bank-box {
+  width: 50%;
+  font-size: 10.5px;
+  line-height: 1.24;
+}
+
+.tally-bank-title {
+  font-weight: 400;
+}
+
+.tally-bank-grid {
+  display: grid;
+  grid-template-columns: 110px 10px 1fr;
+  font-weight: 700;
+}
+
+.tally-bank-grid span.lbl {
+  font-weight: 700;
+}
+
+.tally-bottom-split {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  margin-top: auto;
+}
+
+.tally-decl-box {
+  width: 55%;
+  padding: 3px 5px 4px;
+  font-size: 10.5px;
+  line-height: 1.24;
+  box-sizing: border-box;
+}
+
+.tally-pan-line {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.tally-decl-heading {
+  text-decoration: underline;
+  font-weight: 400;
+}
+
+.tally-decl-text {
+  font-weight: 400;
+}
+
+.tally-sign-box {
+  width: 45%;
+  border-top: 1px solid #000000;
+  border-left: 1px solid #000000;
+  min-height: 48px;
+  padding: 3px 6px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  box-sizing: border-box;
+}
+
+.tally-sign-company {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.tally-sign-label {
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+/* Print Media Isolation & Multi-Page Rules */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0mm;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .invoice-pdf-overlay {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .invoice-pdf-workspace {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .invoice-pdf-toolbar {
+    display: none !important;
+  }
+
+  .invoice-pdf-pages-wrap {
+    display: block !important;
+    gap: 0 !important;
+  }
+
+  .invoice-pdf-page {
+    width: 210mm !important;
+    height: 296mm !important;
+    min-height: 296mm !important;
+    margin: 0 auto !important;
+    padding: 7mm 9mm !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .invoice-pdf-page.has-next-page {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+}
+
+@media screen and (max-width: 1080px) {
+  .invoice-pdf-workspace {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .invoice-pdf-toolbar {
+    position: static;
+    width: 100%;
+    max-width: 210mm;
+    flex: none;
+  }
+
+  .invoice-copy-stack {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .invoice-copy-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
+  .invoice-sidebar-actions {
+    flex-direction: row;
+  }
+}
+
+@media screen and (max-width: 850px) {
+  .invoice-pdf-page {
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 0.75rem !important;
+  }
+}

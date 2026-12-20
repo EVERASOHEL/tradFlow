@@ -8,7 +8,6 @@ import com.tradflow.accounting.company.dto.CompanyResponse;
 import com.tradflow.accounting.company.service.CompanyService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,10 +31,15 @@ public class CompanyController {
     private final CompanyService companyService;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('COMPANY_CREATE') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ResultJson<CompanyResponse>> create(@Valid @RequestBody CompanyRequest request) {
         CompanyResponse response = companyService.create(request);
         return CommonResponse.created(response, "Company created");
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ResultJson<List<CompanyResponse>>> getMyCompanies() {
+        return CommonResponse.getData(companyService.getMyCompanies());
     }
 
     @GetMapping("/{id}")
@@ -56,14 +60,14 @@ public class CompanyController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('COMPANY_UPDATE') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ResultJson<CompanyResponse>> update(@PathVariable UUID id,
                                                                 @Valid @RequestBody CompanyRequest request) {
         return CommonResponse.getData(companyService.update(id, request), "Company updated");
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('COMPANY_DELETE') or hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ResultJson<Void>> delete(@PathVariable UUID id) {
         companyService.delete(id);
         return CommonResponse.getData((Void) null, "Company deactivated");

@@ -1,5 +1,6 @@
 package com.tradflow.accounting.purchase.service;
 
+import com.tradflow.accounting.common.exception.BadRequestException;
 import com.tradflow.accounting.common.exception.ResourceNotFoundException;
 import com.tradflow.accounting.company.entity.Company;
 import com.tradflow.accounting.company.repository.CompanyRepository;
@@ -11,9 +12,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -22,160 +25,34 @@ public class PartyService {
     private final PartyRepository partyRepository;
     private final CompanyRepository companyRepository;
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<PartyResponse> getSuppliers(UUID companyId) {
-        List<Party> list = (companyId != null)
-                ? partyRepository.findAccessibleByCompanyAndType(companyId, "SUPPLIER")
-                : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
-
-        if (list.isEmpty()) {
-            Company company = (companyId != null) ? companyRepository.findById(companyId).orElse(null) : null;
-            Party s1 = Party.builder()
-                    .company(company)
-                    .partyType("SUPPLIER")
-                    .partyName("VEXON Electrical (Wenzhou) Co., Ltd")
-                    .contactPerson("Mr. Li Wei")
-                    .email("sales@vexonelectric.cn")
-                    .phone("+86 577 6278 1234")
-                    .country("China")
-                    .currencyCode("CNY")
-                    .address("No. 88 Liushi Electrical Industrial Zone, Yueqing, Wenzhou, Zhejiang, China")
-                    .active(true)
-                    .build();
-            partyRepository.save(s1);
-
-            Party s2 = Party.builder()
-                    .company(company)
-                    .partyType("SUPPLIER")
-                    .partyName("Zhejiang Chint Electrics Co., Ltd")
-                    .contactPerson("Ms. Chen Ming")
-                    .email("export@chint.cn")
-                    .phone("+86 577 6277 8888")
-                    .country("China")
-                    .currencyCode("CNY")
-                    .address("Chint High-Tech Industrial Zone, Yueqing, Zhejiang, China")
-                    .active(true)
-                    .build();
-            partyRepository.save(s2);
-
-            Party s3 = Party.builder()
-                    .company(company)
-                    .partyType("SUPPLIER")
-                    .partyName("Shanghai Delixi Group Co., Ltd")
-                    .contactPerson("Mr. Wang Jun")
-                    .email("orders@delixi-electric.com")
-                    .phone("+86 21 5888 9900")
-                    .country("China")
-                    .currencyCode("CNY")
-                    .address("Delixi Building, No. 1555 Kaixuan Road, Shanghai, China")
-                    .active(true)
-                    .build();
-            partyRepository.save(s3);
-
-            Party s4 = Party.builder()
-                    .company(company)
-                    .partyType("SUPPLIER")
-                    .partyName("CNC Electric Group Co., Ltd")
-                    .contactPerson("Mr. Zhang Heng")
-                    .email("sales@cncele.com")
-                    .phone("+86 577 6272 6666")
-                    .country("China")
-                    .currencyCode("CNY")
-                    .address("CNC High-Tech Zone, Liushi, Yueqing, Zhejiang, China")
-                    .active(true)
-                    .build();
-            partyRepository.save(s4);
-
-            Party s5 = Party.builder()
-                    .company(company)
-                    .partyType("SUPPLIER")
-                    .partyName("Havells India Industrial Supply Ltd")
-                    .contactPerson("Mr. Amit Verma")
-                    .email("b2b@havells-supply.in")
-                    .phone("+91 98100 88776")
-                    .country("India")
-                    .currencyCode("INR")
-                    .address("14 Industrial Area, Sahibabad, Ghaziabad, Uttar Pradesh")
-                    .gstin("09AAAAA1111A1Z1")
-                    .active(true)
-                    .build();
-            partyRepository.save(s5);
-
-            list = (companyId != null)
-                    ? partyRepository.findAccessibleByCompanyAndType(companyId, "SUPPLIER")
-                    : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
+        if (companyId == null) {
+            return Collections.emptyList();
         }
-
-        return list.stream().filter(p -> Boolean.TRUE.equals(p.getActive())).map(this::toResponse).collect(Collectors.toList());
+        return partyRepository.findActiveByCompanyAndType(companyId, "SUPPLIER").stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<PartyResponse> getCustomers(UUID companyId) {
-        List<Party> list = (companyId != null)
-                ? partyRepository.findAccessibleByCompanyAndType(companyId, "CUSTOMER")
-                : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
-
-        if (list.isEmpty()) {
-            Company company = (companyId != null) ? companyRepository.findById(companyId).orElse(null) : null;
-            Party c1 = Party.builder()
-                    .company(company)
-                    .partyType("CUSTOMER")
-                    .partyName("Apex Electricals & Automation Ltd")
-                    .contactPerson("Rajesh Sharma")
-                    .email("sales@apexelectricals.in")
-                    .phone("+91 98765 43210")
-                    .country("India")
-                    .currencyCode("INR")
-                    .address("Plot 42, Phase II, Okhla Industrial Area, New Delhi")
-                    .gstin("07AAAAA0000A1Z5")
-                    .active(true)
-                    .build();
-            partyRepository.save(c1);
-
-            Party c2 = Party.builder()
-                    .company(company)
-                    .partyType("CUSTOMER")
-                    .partyName("Shreeji Power & Controls (Local Retail)")
-                    .contactPerson("Bhavik Patel")
-                    .email("bhavik@shreejitraders.com")
-                    .phone("+91 98250 12345")
-                    .country("India")
-                    .currencyCode("INR")
-                    .address("Market Yard, Station Road, Ahmedabad, Gujarat")
-                    .gstin("24BBBBB1111B1Z2")
-                    .active(true)
-                    .build();
-            partyRepository.save(c2);
-
-            Party c3 = Party.builder()
-                    .company(company)
-                    .partyType("CUSTOMER")
-                    .partyName("V-Tech Switchgears Pvt Ltd")
-                    .contactPerson("Vikram Malhotra")
-                    .email("vikram@vtechswitchgears.com")
-                    .phone("+91 97110 55443")
-                    .country("India")
-                    .currencyCode("INR")
-                    .address("Sector 18, Electronic Zone, Gurugram, Haryana")
-                    .gstin("06CCCCC2222C1Z8")
-                    .active(true)
-                    .build();
-            partyRepository.save(c3);
-
-            list = (companyId != null)
-                    ? partyRepository.findAccessibleByCompanyAndType(companyId, "CUSTOMER")
-                    : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
+        if (companyId == null) {
+            return Collections.emptyList();
         }
-
-        return list.stream().filter(p -> Boolean.TRUE.equals(p.getActive())).map(this::toResponse).collect(Collectors.toList());
+        return partyRepository.findActiveByCompanyAndType(companyId, "CUSTOMER").stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public List<PartyResponse> getParties(UUID companyId) {
-        List<Party> list = (companyId != null)
-                ? partyRepository.findAccessibleByCompany(companyId)
-                : partyRepository.findByCompanyIsNullAndActiveTrueOrderByPartyNameAsc();
-        return list.stream().map(this::toResponse).collect(Collectors.toList());
+        if (companyId == null) {
+            return Collections.emptyList();
+        }
+        return partyRepository.findAllByCompanyId(companyId).stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -186,23 +63,43 @@ public class PartyService {
 
     @Transactional
     public PartyResponse create(PartyRequest request) {
-        Company company = null;
-        if (request.getCompanyId() != null) {
-            company = companyRepository.findById(request.getCompanyId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Company not found: " + request.getCompanyId()));
+        if (request.getCompanyId() == null) {
+            throw new BadRequestException("Active Company ID is required to register a party.");
         }
+        Company company = companyRepository.findById(request.getCompanyId())
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found: " + request.getCompanyId()));
+
+        String partyType = request.getPartyType() != null ? request.getPartyType().toUpperCase() : "SUPPLIER";
+        String resolvedAddress = resolveCombinedAddress(request);
 
         Party party = Party.builder()
                 .company(company)
-                .partyType(request.getPartyType() != null ? request.getPartyType() : "SUPPLIER")
+                .partyType(partyType)
+                .companyCode(trimOrNull(request.getCompanyCode()))
                 .partyName(request.getPartyName().trim())
-                .contactPerson(request.getContactPerson())
-                .email(request.getEmail())
-                .phone(request.getPhone())
-                .country(request.getCountry() != null ? request.getCountry() : "China")
-                .currencyCode(request.getCurrencyCode() != null ? request.getCurrencyCode() : "CNY")
-                .address(request.getAddress())
-                .gstin(request.getGstin())
+                .tradeName(trimOrNull(request.getTradeName()))
+                .contactPerson(trimOrNull(request.getContactPerson()))
+                .email(trimOrNull(request.getEmail()))
+                .phone(trimOrNull(request.getPhone()))
+                .country(request.getCountry() != null && !request.getCountry().isBlank()
+                        ? request.getCountry()
+                        : ("CUSTOMER".equals(partyType) ? "India" : "China"))
+                .currencyCode(request.getCurrencyCode() != null && !request.getCurrencyCode().isBlank()
+                        ? request.getCurrencyCode()
+                        : ("CUSTOMER".equals(partyType) ? "INR" : "CNY"))
+                .address(resolvedAddress)
+                .addressLine1(trimOrNull(request.getAddressLine1()))
+                .addressLine2(trimOrNull(request.getAddressLine2()))
+                .city(trimOrNull(request.getCity()))
+                .stateId(request.getStateId())
+                .pincode(trimOrNull(request.getPincode()))
+                .gstin(trimOrNull(request.getGstin()))
+                .pan(trimOrNull(request.getPan()))
+                .financialYearStart(request.getFinancialYearStart())
+                .bankName(trimOrNull(request.getBankName()))
+                .accountNumber(trimOrNull(request.getAccountNumber()))
+                .ifscCode(trimOrNull(request.getIfscCode()))
+                .upiId(trimOrNull(request.getUpiId()))
                 .active(request.getActive() != null ? request.getActive() : true)
                 .build();
 
@@ -218,19 +115,32 @@ public class PartyService {
             party.setPartyName(request.getPartyName().trim());
         }
         if (request.getPartyType() != null) {
-            party.setPartyType(request.getPartyType());
+            party.setPartyType(request.getPartyType().toUpperCase());
         }
-        party.setContactPerson(request.getContactPerson());
-        party.setEmail(request.getEmail());
-        party.setPhone(request.getPhone());
+        party.setCompanyCode(trimOrNull(request.getCompanyCode()));
+        party.setTradeName(trimOrNull(request.getTradeName()));
+        party.setContactPerson(trimOrNull(request.getContactPerson()));
+        party.setEmail(trimOrNull(request.getEmail()));
+        party.setPhone(trimOrNull(request.getPhone()));
         if (request.getCountry() != null) {
             party.setCountry(request.getCountry());
         }
         if (request.getCurrencyCode() != null) {
             party.setCurrencyCode(request.getCurrencyCode());
         }
-        party.setAddress(request.getAddress());
-        party.setGstin(request.getGstin());
+        party.setAddress(resolveCombinedAddress(request));
+        party.setAddressLine1(trimOrNull(request.getAddressLine1()));
+        party.setAddressLine2(trimOrNull(request.getAddressLine2()));
+        party.setCity(trimOrNull(request.getCity()));
+        party.setStateId(request.getStateId());
+        party.setPincode(trimOrNull(request.getPincode()));
+        party.setGstin(trimOrNull(request.getGstin()));
+        party.setPan(trimOrNull(request.getPan()));
+        party.setFinancialYearStart(request.getFinancialYearStart());
+        party.setBankName(trimOrNull(request.getBankName()));
+        party.setAccountNumber(trimOrNull(request.getAccountNumber()));
+        party.setIfscCode(trimOrNull(request.getIfscCode()));
+        party.setUpiId(trimOrNull(request.getUpiId()));
         if (request.getActive() != null) {
             party.setActive(request.getActive());
         }
@@ -254,21 +164,53 @@ public class PartyService {
         return toResponse(partyRepository.save(party));
     }
 
+    private String resolveCombinedAddress(PartyRequest request) {
+        if (request.getAddress() != null && !request.getAddress().isBlank()) {
+            return request.getAddress().trim();
+        }
+        String joined = Stream.of(
+                        request.getAddressLine1(),
+                        request.getAddressLine2(),
+                        request.getCity(),
+                        request.getPincode()
+                )
+                .filter(s -> s != null && !s.isBlank())
+                .map(String::trim)
+                .collect(Collectors.joining(", "));
+        return joined.isBlank() ? null : joined;
+    }
+
+    private String trimOrNull(String val) {
+        return (val == null || val.isBlank()) ? null : val.trim();
+    }
+
     public PartyResponse toResponse(Party p) {
         return PartyResponse.builder()
                 .id(p.getId())
                 .companyId(p.getCompany() != null ? p.getCompany().getId() : null)
                 .partyType(p.getPartyType())
+                .companyCode(p.getCompanyCode())
                 .partyName(p.getPartyName())
+                .tradeName(p.getTradeName())
                 .contactPerson(p.getContactPerson())
                 .email(p.getEmail())
                 .phone(p.getPhone())
                 .country(p.getCountry())
                 .currencyCode(p.getCurrencyCode())
                 .address(p.getAddress())
+                .addressLine1(p.getAddressLine1())
+                .addressLine2(p.getAddressLine2())
+                .city(p.getCity())
+                .stateId(p.getStateId())
+                .pincode(p.getPincode())
                 .gstin(p.getGstin())
+                .pan(p.getPan())
+                .financialYearStart(p.getFinancialYearStart())
+                .bankName(p.getBankName())
+                .accountNumber(p.getAccountNumber())
+                .ifscCode(p.getIfscCode())
+                .upiId(p.getUpiId())
                 .active(p.getActive())
                 .build();
     }
 }
-

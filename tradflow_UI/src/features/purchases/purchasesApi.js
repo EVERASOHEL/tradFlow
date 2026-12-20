@@ -1,6 +1,7 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQueryWithReauth } from "../../services/api/apiClient";
 import { API_ENDPOINTS } from "../../config/api.config";
+import { productsApi } from "../products/productsApi";
 
 const unwrapApiEnvelope = (payload) => payload?.responseObj ?? payload?.data ?? payload?.content ?? payload;
 
@@ -109,10 +110,10 @@ export const purchasesApi = createApi({
     }),
 
     // ==========================================
-    // CHINA IMPORTS (LCL TRACKING)
+    // IMPORT SHIPMENTS (LCL & FCL TRACKING)
     // ==========================================
     getImports: builder.query({
-      query: ({ companyId, page = 0, size = 50, search = "", status = "" } = {}) => ({
+      query: ({ companyId, page = 0, size = 25, search = "", status = "", shipmentMode = "" } = {}) => ({
         url: API_ENDPOINTS.imports,
         params: {
           companyId,
@@ -120,6 +121,7 @@ export const purchasesApi = createApi({
           size,
           ...(search ? { search } : {}),
           ...(status ? { status } : {}),
+          ...(shipmentMode ? { shipmentMode } : {}),
         },
       }),
       transformResponse: normalizePageData,
@@ -226,6 +228,33 @@ export const purchasesApi = createApi({
         { type: "Stock", id: "SUMMARY" },
         { type: "Stock", id: "MOVEMENTS" },
       ],
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(productsApi.util.invalidateTags([{ type: "Product", id: "LIST" }]));
+        } catch {}
+      },
+    }),
+
+    updatePurchase: builder.mutation({
+      query: ({ id, ...body }) => ({
+        url: `${API_ENDPOINTS.purchases}/${id}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "Purchase", id },
+        { type: "Purchase", id: "LIST" },
+        { type: "Import", id: "LIST" },
+        { type: "Stock", id: "SUMMARY" },
+        { type: "Stock", id: "MOVEMENTS" },
+      ],
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(productsApi.util.invalidateTags([{ type: "Product", id: "LIST" }]));
+        } catch {}
+      },
     }),
 
     getSupplierSummaries: builder.query({
@@ -248,6 +277,12 @@ export const purchasesApi = createApi({
         { type: "Stock", id: "SUMMARY" },
         { type: "Stock", id: "MOVEMENTS" },
       ],
+      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(productsApi.util.invalidateTags([{ type: "Product", id: "LIST" }]));
+        } catch {}
+      },
     }),
   }),
 });
@@ -271,6 +306,7 @@ export const {
   useGetPurchaseQuery,
   useGetSupplierSummariesQuery,
   useCreatePurchaseMutation,
+  useUpdatePurchaseMutation,
   useDeletePurchaseMutation,
 } = purchasesApi;
 

@@ -48,8 +48,8 @@ export default function StockAdjustmentDialog({
   };
 
   return (
-    <div className="stock-modal-overlay" onClick={onClose}>
-      <div className="stock-modal" onClick={(e) => e.stopPropagation()}>
+    <div className="stock-modal-overlay">
+      <div className="stock-modal">
         <header className="stock-modal__header">
           <div className="stock-modal__header-left">
             <span className="stock-modal__icon">⚖️</span>

@@ -49,30 +49,37 @@ export default function ProductsPage() {
     : false;
 
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(50);
+  const [pageSize, setPageSize] = useState(25);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [isGlobalOnly, setIsGlobalOnly] = useState(false);
 
   // Dialog & Drawer states
   const [productDraft, setProductDraft] = useState(null);
   const [masterOpen, setMasterOpen] = useState(false);
   const [activeSpecProduct, setActiveSpecProduct] = useState(null);
 
-  // Master queries
-  const { data: categories = [], refetch: refetchCategories } = useGetCategoriesQuery(activeCompany?.id);
-  const { data: units = [], refetch: refetchUnits } = useGetUnitsQuery(activeCompany?.id);
-  const { data: taxRates = [], refetch: refetchTaxRates } = useGetTaxRatesQuery(activeCompany?.id);
-
-  // Products query
-  const { data, isLoading, isFetching, error, refetch: refetchProducts } = useGetProductsQuery({
-    page: Math.max(page - 1, 0),
-    size: pageSize,
-    search: search.trim(),
-    categoryId: selectedCategory,
-    companyId: activeCompany?.id,
-    isGlobalOnly,
+  // Master queries (Company-Scoped)
+  const { data: categories = [], refetch: refetchCategories } = useGetCategoriesQuery(activeCompany?.id, {
+    skip: !activeCompany?.id,
   });
+  const { data: units = [], refetch: refetchUnits } = useGetUnitsQuery(activeCompany?.id, {
+    skip: !activeCompany?.id,
+  });
+  const { data: taxRates = [], refetch: refetchTaxRates } = useGetTaxRatesQuery(activeCompany?.id, {
+    skip: !activeCompany?.id,
+  });
+
+  // Products query (Company-Scoped)
+  const { data, isLoading, isFetching, error, refetch: refetchProducts } = useGetProductsQuery(
+    {
+      page: Math.max(page - 1, 0),
+      size: pageSize,
+      search: search.trim(),
+      categoryId: selectedCategory,
+      companyId: activeCompany?.id,
+    },
+    { skip: !activeCompany?.id }
+  );
 
   const [createProduct, createState] = useCreateProductMutation();
   const [updateProduct, updateState] = useUpdateProductMutation();
@@ -81,6 +88,45 @@ export default function ProductsPage() {
   const products = data?.records || [];
   const totalCount = data?.totalCount || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const startIndex = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endIndex = Math.min(page * pageSize, totalCount);
+
+  const renderPaginationButtons = () => {
+    const pages = [];
+    const startPage = Math.max(1, page - 2);
+    const endPage = Math.min(totalPages, page + 2);
+
+    if (startPage > 1) {
+      pages.push(1);
+      if (startPage > 2) pages.push("...");
+    }
+
+    for (let pNum = startPage; pNum <= endPage; pNum++) {
+      pages.push(pNum);
+    }
+
+    if (endPage < totalPages) {
+      if (endPage < totalPages - 1) pages.push("...");
+      pages.push(totalPages);
+    }
+
+    return pages.map((pNum, idx) =>
+      pNum === "..." ? (
+        <span key={`dots-${idx}`} style={{ padding: "0 4px", color: "#94a3b8", fontSize: "11px" }}>
+          ...
+        </span>
+      ) : (
+        <button
+          key={pNum}
+          type="button"
+          className={`btn-pagination-page ${page === pNum ? "btn-pagination-page--active" : ""}`}
+          onClick={() => setPage(pNum)}
+        >
+          {pNum}
+        </button>
+      )
+    );
+  };
 
   const handleSaveProduct = async (payload) => {
     try {
@@ -124,18 +170,11 @@ export default function ProductsPage() {
           <Button variant="ghost" size="sm" onClick={() => setMasterOpen(true)}>
             ⚙ Manage Masters
           </Button>
-          <Button size="sm" onClick={() => setProductDraft({ ...EMPTY_PRODUCT, isGlobal: !activeCompany && isAdmin })}>
+          <Button size="sm" onClick={() => setProductDraft({ ...EMPTY_PRODUCT })}>
             + Add Product
           </Button>
         </div>
       </div>
-
-      {/* Global Notice if no active company */}
-      {!activeCompany && (
-        <div className="product-global-notice">
-          <span>ℹ <strong>Global Master Mode:</strong> No company workspace is selected. You are viewing global catalog masters.</span>
-        </div>
-      )}
 
       {/* Toolbar: Search, Filters & Counter */}
       <div className="product-toolbar">
@@ -180,17 +219,6 @@ export default function ProductsPage() {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            className={`product-filter-chip ${isGlobalOnly ? "active" : ""}`}
-            onClick={() => {
-              setIsGlobalOnly(!isGlobalOnly);
-              setPage(1);
-            }}
-          >
-            🌐 Global Masters Only
-          </button>
         </div>
 
         <div className="product-toolbar__right">
@@ -206,12 +234,14 @@ export default function ProductsPage() {
         </ErrorMessage>
       )}
 
-      {/* High-Density Products Table */}
-      <div className="product-table-wrapper">
-        <table className="product-table">
+      {/* High-Density Products Table + Integrated Pagination */}
+      <div className="product-table-card">
+        <div className="product-table-wrapper">
+          <table className="product-table">
           <thead>
             <tr>
-              <th style={{ width: "140px" }}>Code</th>
+              <th style={{ width: "44px", textAlign: "center" }}>Sr. No.</th>
+              <th style={{ width: "118px" }}>Code</th>
               <th>Product Name &amp; Brand</th>
               <th>Category</th>
               <th>Unit</th>
@@ -227,25 +257,25 @@ export default function ProductsPage() {
           </thead>
           <tbody>
             {isLoading ? (
-              <tr>
-                <td colSpan={12} style={{ textAlign: "center", padding: "40px 0" }}>
-                  <Loader />
-                </td>
-              </tr>
+              <Loader variant="rows" columns={13} rows={7} />
             ) : products.length === 0 ? (
               <tr>
-                <td colSpan={12} style={{ textAlign: "center", padding: "36px 0", color: "#64748b" }}>
+                <td colSpan={13} style={{ textAlign: "center", padding: "36px 0", color: "#64748b" }}>
                   No products found matching the criteria. Click <strong>+ Add Product</strong> to register an item.
                 </td>
               </tr>
             ) : (
-              products.map((p) => {
+              products.map((p, idx) => {
                 const specs = p.specifications || {};
                 const elec = specs.electricalSpecifications;
                 const phys = specs.physicalConstruction;
+                const srNo = (page - 1) * pageSize + idx + 1;
 
                 return (
                   <tr key={p.id}>
+                    <td style={{ textAlign: "center", fontWeight: 600, color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                      {srNo}
+                    </td>
                     <td className="product-code-col">
                       <span
                         className="product-code-link"
@@ -351,37 +381,78 @@ export default function ProductsPage() {
                 );
               })
             )}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Pagination Bar */}
-      <div className="product-pagination">
-        <div>
-          Showing {products.length > 0 ? (page - 1) * pageSize + 1 : 0} to{" "}
-          {Math.min(page * pageSize, totalCount)} of {totalCount} products
-          {isFetching && <span style={{ marginLeft: "8px", fontStyle: "italic" }}>(refreshing...)</span>}
+            </tbody>
+          </table>
         </div>
-        <div className="pagination-controls">
-          <button
-            type="button"
-            className="pagination-btn"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Previous
-          </button>
-          <span>
-            Page {page} of {totalPages}
-          </span>
-          <button
-            type="button"
-            className="pagination-btn"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-          >
-            Next
-          </button>
+
+        {/* Integrated Pagination Footer */}
+        <div className="product-pagination">
+          <div className="pagination-left">
+            <span className="pagination-entries-info">
+              Showing <strong style={{ color: "#0f172a" }}>{startIndex}</strong> to{" "}
+              <strong style={{ color: "#0f172a" }}>{endIndex}</strong> of{" "}
+              <strong style={{ color: "#0f172a" }}>{totalCount}</strong> products
+              {isFetching && <span style={{ marginLeft: "8px", fontStyle: "italic" }}>(refreshing...)</span>}
+            </span>
+            <div className="pagination-pagesize-wrap">
+              <span className="pagesize-label">Rows per page:</span>
+              <select
+                className="pagination-pagesize-select"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="pagination-controls">
+            <button
+              type="button"
+              className="btn-pagination-nav"
+              disabled={page <= 1}
+              onClick={() => setPage(1)}
+              title="First Page"
+            >
+              «
+            </button>
+            <button
+              type="button"
+              className="btn-pagination-nav"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(p - 1, 1))}
+              title="Previous Page"
+            >
+              ‹
+            </button>
+
+            {renderPaginationButtons()}
+
+            <button
+              type="button"
+              className="btn-pagination-nav"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
+              title="Next Page"
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              className="btn-pagination-nav"
+              disabled={page >= totalPages}
+              onClick={() => setPage(totalPages)}
+              title="Last Page"
+            >
+              »
+            </button>
+          </div>
         </div>
       </div>
 

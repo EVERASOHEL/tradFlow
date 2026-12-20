@@ -29,6 +29,16 @@ public class ImportDtos {
         @Builder.Default
         private String currencyCode = "CNY";
 
+        @Builder.Default
+        private String shipmentMode = "LCL"; // LCL or FCL
+
+        private String containerSize;
+        private Integer containerCount;
+        private String containerNumber;
+        private String blNumber;
+        private BigDecimal totalCbm;
+        private BigDecimal totalWeightKg;
+
         private BigDecimal rmbPrice;
         private BigDecimal exchangeRate;
         private BigDecimal totalRmb;
@@ -71,6 +81,13 @@ public class ImportDtos {
     @AllArgsConstructor
     public static class ImportStageUpdateRequest {
         private LocalDate orderDate;
+        private String shipmentMode;
+        private String containerSize;
+        private Integer containerCount;
+        private String containerNumber;
+        private String blNumber;
+        private BigDecimal totalCbm;
+        private BigDecimal totalWeightKg;
         private BigDecimal rmbPrice;
         private BigDecimal exchangeRate;
         private BigDecimal totalRmb;
@@ -120,6 +137,13 @@ public class ImportDtos {
 
         private LocalDate orderDate;
         private String currencyCode;
+        private String shipmentMode;
+        private String containerSize;
+        private Integer containerCount;
+        private String containerNumber;
+        private String blNumber;
+        private BigDecimal totalCbm;
+        private BigDecimal totalWeightKg;
         private BigDecimal rmbPrice;
         private BigDecimal exchangeRate;
         private BigDecimal totalRmb;

@@ -1,5 +1,6 @@
 package com.tradflow.accounting.user.dto;
 
+import com.tradflow.accounting.company.dto.CompanySummary;
 import com.tradflow.accounting.permission.dto.PermissionSummary;
 import com.tradflow.accounting.role.dto.RoleSummary;
 import lombok.AllArgsConstructor;
@@ -27,4 +28,5 @@ public class UserResponse {
     private LocalDateTime createdAt;
     private List<RoleSummary> roles;
     private List<PermissionSummary> permissions;
+    private List<CompanySummary> companies;
 }

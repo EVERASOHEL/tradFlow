@@ -4,6 +4,10 @@ import com.tradflow.accounting.common.exception.DuplicateResourceException;
 import com.tradflow.accounting.common.exception.ResourceNotFoundException;
 import com.tradflow.accounting.company.entity.Company;
 import com.tradflow.accounting.company.repository.CompanyRepository;
+import com.tradflow.accounting.finance.entity.BankAccount;
+import com.tradflow.accounting.finance.entity.FinancialTransaction;
+import com.tradflow.accounting.finance.repository.BankAccountRepository;
+import com.tradflow.accounting.finance.repository.FinancialTransactionRepository;
 import com.tradflow.accounting.product.entity.Product;
 import com.tradflow.accounting.product.repository.ProductRepository;
 import com.tradflow.accounting.purchase.dto.PurchaseDtos.*;
@@ -19,6 +23,7 @@ import com.tradflow.accounting.stock.service.StockService;
 import com.tradflow.accounting.user.entity.User;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -28,12 +33,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PurchaseService {
@@ -45,6 +52,8 @@ public class PurchaseService {
     private final ImportRepository importRepository;
     private final ProductRepository productRepository;
     private final StockService stockService;
+    private final FinancialTransactionRepository financialTransactionRepository;
+    private final BankAccountRepository bankAccountRepository;
 
     @Transactional(readOnly = true)
     public Page<PurchaseResponse> getPage(
@@ -395,6 +404,313 @@ public class PurchaseService {
 
         Purchase saved = purchaseRepository.save(purchase);
         stockService.addStockForPurchase(saved, saved.getItems(), currentUser);
+
+        // Auto-record financial payment if upfront payment made to supplier
+        if (paidAmount.compareTo(BigDecimal.ZERO) > 0) {
+            recordInitialPurchasePayment(saved, paidAmount, currentUser);
+        }
+
+        return toResponse(saved);
+    }
+
+    @Transactional
+    public PurchaseResponse update(UUID id, PurchaseRequest request, User currentUser) {
+        Purchase purchase = purchaseRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Purchase invoice not found: " + id));
+
+        Company company = purchase.getCompany();
+
+        // Check duplicate purchase number if changed
+        if (!purchase.getPurchaseNumber().equalsIgnoreCase(request.getPurchaseNumber().trim())) {
+            if (purchaseRepository.existsByCompanyIdAndPurchaseNumberIgnoreCase(company.getId(), request.getPurchaseNumber().trim())) {
+                throw new DuplicateResourceException("Purchase number already exists: " + request.getPurchaseNumber());
+            }
+            purchase.setPurchaseNumber(request.getPurchaseNumber().trim().toUpperCase());
+        }
+
+        // 1. REVERSE STOCK FOR PREVIOUS PURCHASE ITEMS
+        stockService.reverseStockForPurchase(purchase, currentUser);
+
+        // 2. Resolve party/supplier and import shipment
+        UUID supplierId = request.getSupplierId() != null ? request.getSupplierId() : purchase.getSupplier().getId();
+        Party supplier = partyRepository.findById(supplierId)
+                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found: " + supplierId));
+
+        ImportShipment importShipment = null;
+        if (request.getImportId() != null) {
+            importShipment = importRepository.findById(request.getImportId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Linked import shipment not found: " + request.getImportId()));
+        } else {
+            importShipment = purchase.getImportShipment();
+        }
+
+        boolean isGst = "GST".equalsIgnoreCase(request.getTransactionType());
+        boolean isChina = "China".equalsIgnoreCase(supplier.getCountry());
+        String currency = request.getCurrencyCode() != null ? request.getCurrencyCode() : (isChina ? "CNY" : "INR");
+
+        // Process line items and compute headers
+        BigDecimal subtotal = BigDecimal.ZERO;
+        BigDecimal totalDiscount = BigDecimal.ZERO;
+        BigDecimal taxableAmount = BigDecimal.ZERO;
+        BigDecimal totalCgst = BigDecimal.ZERO;
+        BigDecimal totalSgst = BigDecimal.ZERO;
+        BigDecimal totalIgst = BigDecimal.ZERO;
+
+        BigDecimal totalBoxesSum = BigDecimal.ZERO;
+        BigDecimal totalCbmSum = BigDecimal.ZERO;
+        BigDecimal totalWeightKgSum = BigDecimal.ZERO;
+
+        List<PurchaseItem> newItems = new ArrayList<>();
+
+        for (PurchaseItemRequest itemReq : request.getItems()) {
+            Product product = productRepository.findById(itemReq.getProductId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + itemReq.getProductId()));
+
+            String packagingType = itemReq.getPackagingType() != null ? itemReq.getPackagingType() : "PIECE";
+            Integer piecesPerBox = itemReq.getPiecesPerBox();
+            if (piecesPerBox == null && product.getPiecesPerBox() != null) {
+                piecesPerBox = product.getPiecesPerBox();
+            }
+
+            BigDecimal qty = itemReq.getQuantity() != null ? itemReq.getQuantity() : BigDecimal.ZERO;
+            BigDecimal totalPieces = qty;
+            BigDecimal boxCount = BigDecimal.ZERO;
+
+            if (piecesPerBox != null && piecesPerBox > 0) {
+                boxCount = totalPieces.divide(new BigDecimal(piecesPerBox), 2, RoundingMode.HALF_UP);
+            } else if (itemReq.getBoxCount() != null) {
+                boxCount = itemReq.getBoxCount();
+            }
+
+            BigDecimal rate = itemReq.getRate() != null ? itemReq.getRate() : BigDecimal.ZERO;
+            BigDecimal lineGross = qty.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+
+            BigDecimal discPercent = itemReq.getDiscountPercent() != null ? itemReq.getDiscountPercent() : BigDecimal.ZERO;
+            BigDecimal discAmount = itemReq.getDiscountAmount();
+            if ((discAmount == null || discAmount.compareTo(BigDecimal.ZERO) == 0) && discPercent.compareTo(BigDecimal.ZERO) > 0) {
+                discAmount = lineGross.multiply(discPercent).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            }
+            if (discAmount == null) discAmount = BigDecimal.ZERO;
+
+            BigDecimal lineTaxable = lineGross.subtract(discAmount);
+            if (lineTaxable.compareTo(BigDecimal.ZERO) < 0) lineTaxable = BigDecimal.ZERO;
+
+            BigDecimal taxRate = itemReq.getTaxRate() != null ? itemReq.getTaxRate() : BigDecimal.ZERO;
+            BigDecimal cgst = BigDecimal.ZERO;
+            BigDecimal sgst = BigDecimal.ZERO;
+            BigDecimal igst = BigDecimal.ZERO;
+
+            if (isGst && taxRate.compareTo(BigDecimal.ZERO) > 0) {
+                boolean isInterstateOrImport = isChina
+                        || supplier.getGstin() == null
+                        || (itemReq.getIgstAmount() != null && itemReq.getIgstAmount().compareTo(BigDecimal.ZERO) > 0);
+
+                if (isInterstateOrImport) {
+                    igst = lineTaxable.multiply(taxRate).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                } else {
+                    BigDecimal halfRate = taxRate.divide(new BigDecimal("2"), 2, RoundingMode.HALF_UP);
+                    cgst = lineTaxable.multiply(halfRate).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                    sgst = lineTaxable.multiply(halfRate).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                }
+            }
+
+            BigDecimal lineTotal = lineTaxable.add(cgst).add(sgst).add(igst);
+
+            BigDecimal length = itemReq.getLength() != null ? itemReq.getLength() : product.getBoxLength();
+            BigDecimal width = itemReq.getWidth() != null ? itemReq.getWidth() : product.getBoxWidth();
+            BigDecimal height = itemReq.getHeight() != null ? itemReq.getHeight() : product.getBoxHeight();
+            String dimUnit = itemReq.getDimensionUnit() != null ? itemReq.getDimensionUnit() : product.getDimensionUnit();
+            if (dimUnit == null) dimUnit = "cm";
+
+            BigDecimal netWeight = itemReq.getNetWeight() != null ? itemReq.getNetWeight() : product.getNetWeight();
+            BigDecimal grossWeight = itemReq.getGrossWeight() != null ? itemReq.getGrossWeight() : product.getGrossWeight();
+            String weightUnit = itemReq.getWeightUnit() != null ? itemReq.getWeightUnit() : product.getWeightUnit();
+            if (weightUnit == null) weightUnit = "kg";
+
+            BigDecimal totalCbm = itemReq.getTotalCbm();
+            if ((totalCbm == null || totalCbm.compareTo(BigDecimal.ZERO) == 0) && length != null && width != null && height != null) {
+                BigDecimal effectiveBoxes = (boxCount != null && boxCount.compareTo(BigDecimal.ZERO) > 0) ? boxCount : BigDecimal.ONE;
+                totalCbm = length.multiply(width).multiply(height)
+                        .divide(new BigDecimal("1000000"), 4, RoundingMode.HALF_UP)
+                        .multiply(effectiveBoxes);
+            }
+            if (totalCbm == null) totalCbm = BigDecimal.ZERO;
+
+            BigDecimal totalWeightKg = itemReq.getTotalWeightKg();
+            if (totalWeightKg == null || totalWeightKg.compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal perBoxWt = grossWeight != null ? grossWeight : netWeight;
+                if (perBoxWt != null) {
+                    BigDecimal effectiveBoxes = (boxCount != null && boxCount.compareTo(BigDecimal.ZERO) > 0) ? boxCount : BigDecimal.ONE;
+                    totalWeightKg = perBoxWt.multiply(effectiveBoxes).setScale(2, RoundingMode.HALF_UP);
+                }
+            }
+            if (totalWeightKg == null) totalWeightKg = BigDecimal.ZERO;
+
+            subtotal = subtotal.add(lineGross);
+            totalDiscount = totalDiscount.add(discAmount);
+            taxableAmount = taxableAmount.add(lineTaxable);
+            totalCgst = totalCgst.add(cgst);
+            totalSgst = totalSgst.add(sgst);
+            totalIgst = totalIgst.add(igst);
+
+            if (boxCount != null) totalBoxesSum = totalBoxesSum.add(boxCount);
+            totalCbmSum = totalCbmSum.add(totalCbm);
+            totalWeightKgSum = totalWeightKgSum.add(totalWeightKg);
+
+            PurchaseItem item = PurchaseItem.builder()
+                    .purchase(purchase)
+                    .product(product)
+                    .quantity(qty)
+                    .rate(rate)
+                    .discountPercent(discPercent)
+                    .discountAmount(discAmount)
+                    .taxRate(taxRate)
+                    .cgstAmount(cgst)
+                    .sgstAmount(sgst)
+                    .igstAmount(igst)
+                    .taxableAmount(lineTaxable)
+                    .totalAmount(lineTotal)
+                    .packagingType(packagingType)
+                    .piecesPerBox(piecesPerBox)
+                    .boxCount(boxCount)
+                    .totalPieces(totalPieces)
+                    .length(length)
+                    .width(width)
+                    .height(height)
+                    .dimensionUnit(dimUnit)
+                    .netWeight(netWeight)
+                    .grossWeight(grossWeight)
+                    .weightUnit(weightUnit)
+                    .totalCbm(totalCbm)
+                    .totalWeightKg(totalWeightKg)
+                    .unitLandedCost(itemReq.getUnitLandedCost())
+                    .build();
+
+            newItems.add(item);
+        }
+
+        Integer totalBoxes = request.getTotalBoxes() != null ? request.getTotalBoxes() : totalBoxesSum.setScale(0, RoundingMode.CEILING).intValue();
+        BigDecimal totalCbm = request.getTotalCbm() != null ? request.getTotalCbm() : totalCbmSum.setScale(4, RoundingMode.HALF_UP);
+        BigDecimal totalWeightKg = request.getTotalWeightKg() != null ? request.getTotalWeightKg() : totalWeightKgSum.setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal exchangeRate = request.getExchangeRate() != null ? request.getExchangeRate() : BigDecimal.ONE;
+        BigDecimal totalRmb = request.getTotalRmb() != null ? request.getTotalRmb() : request.getRmbPrice();
+        if (totalRmb == null && "CNY".equalsIgnoreCase(currency)) {
+            totalRmb = taxableAmount;
+        }
+
+        String agentFeeBasis = request.getAgentFeeBasis() != null ? request.getAgentFeeBasis() : "PER_RMB";
+        BigDecimal agentRate = request.getAgentRate();
+        BigDecimal calculatedAgentCharges = BigDecimal.ZERO;
+        if (agentRate != null && agentRate.compareTo(BigDecimal.ZERO) > 0) {
+            switch (agentFeeBasis.toUpperCase()) {
+                case "PER_RMB":
+                    if (totalRmb != null) {
+                        calculatedAgentCharges = totalRmb.multiply(agentRate).setScale(2, RoundingMode.HALF_UP);
+                    }
+                    break;
+                case "PER_KG":
+                    if (totalWeightKg != null) {
+                        calculatedAgentCharges = totalWeightKg.multiply(agentRate).setScale(2, RoundingMode.HALF_UP);
+                    }
+                    break;
+                case "PER_CBM":
+                    if (totalCbm != null) {
+                        calculatedAgentCharges = totalCbm.multiply(agentRate).setScale(2, RoundingMode.HALF_UP);
+                    }
+                    break;
+                case "FIXED":
+                    calculatedAgentCharges = agentRate;
+                    break;
+            }
+        }
+
+        BigDecimal otherCharges = request.getOtherCharges() != null ? request.getOtherCharges() : calculatedAgentCharges;
+        BigDecimal roundOff = request.getRoundOff() != null ? request.getRoundOff() : BigDecimal.ZERO;
+
+        BigDecimal totalPurchaseCostInr = "CNY".equalsIgnoreCase(currency)
+                ? taxableAmount.multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP)
+                : taxableAmount;
+
+        BigDecimal grandTotal = request.getGrandTotal() != null
+                ? request.getGrandTotal()
+                : totalPurchaseCostInr.add(totalCgst).add(totalSgst).add(totalIgst).add(otherCharges).add(roundOff);
+
+        BigDecimal paidAmount = request.getPaidAmount() != null ? request.getPaidAmount() : BigDecimal.ZERO;
+        BigDecimal outstanding = grandTotal.subtract(paidAmount);
+        if (outstanding.compareTo(BigDecimal.ZERO) < 0) outstanding = BigDecimal.ZERO;
+
+        for (PurchaseItem item : newItems) {
+            if (item.getUnitLandedCost() == null || item.getUnitLandedCost().compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal pieces = item.getTotalPieces() != null && item.getTotalPieces().compareTo(BigDecimal.ZERO) > 0
+                        ? item.getTotalPieces() : item.getQuantity();
+                BigDecimal lineCostInr = "CNY".equalsIgnoreCase(currency)
+                        ? item.getTaxableAmount().multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP)
+                        : item.getTaxableAmount();
+
+                BigDecimal allocatedExpenseInr = BigDecimal.ZERO;
+                if (totalPurchaseCostInr.compareTo(BigDecimal.ZERO) > 0 && otherCharges.compareTo(BigDecimal.ZERO) > 0) {
+                    allocatedExpenseInr = otherCharges.multiply(lineCostInr).divide(totalPurchaseCostInr, 2, RoundingMode.HALF_UP);
+                }
+                BigDecimal totalLineCostInr = lineCostInr.add(allocatedExpenseInr);
+                BigDecimal perPieceLandedInr = pieces.compareTo(BigDecimal.ZERO) > 0
+                        ? totalLineCostInr.divide(pieces, 2, RoundingMode.HALF_UP)
+                        : lineCostInr;
+                item.setUnitLandedCost(perPieceLandedInr);
+            }
+        }
+
+        // Update purchase entity
+        purchase.setPurchaseDate(request.getPurchaseDate());
+        purchase.setSupplier(supplier);
+        purchase.setSupplierInvoiceNumber(request.getSupplierInvoiceNumber());
+        purchase.setSupplierInvoiceDate(request.getSupplierInvoiceDate());
+        purchase.setTransactionType(request.getTransactionType().toUpperCase());
+        purchase.setCurrencyCode(currency);
+        purchase.setRmbPrice(request.getRmbPrice());
+        purchase.setExchangeRate(exchangeRate);
+        purchase.setTotalRmb(totalRmb);
+        purchase.setAgentFeeBasis(agentFeeBasis);
+        purchase.setAgentRate(agentRate);
+        purchase.setTotalBoxes(totalBoxes);
+        purchase.setTotalCbm(totalCbm);
+        purchase.setTotalWeightKg(totalWeightKg);
+        purchase.setSubtotal(subtotal);
+        purchase.setDiscountAmount(totalDiscount);
+        purchase.setTaxableAmount(taxableAmount);
+        purchase.setCgstAmount(totalCgst);
+        purchase.setSgstAmount(totalSgst);
+        purchase.setIgstAmount(totalIgst);
+        purchase.setOtherCharges(otherCharges);
+        purchase.setRoundOff(roundOff);
+        purchase.setGrandTotal(grandTotal);
+        purchase.setPaidAmount(paidAmount);
+        purchase.setOutstandingAmount(outstanding);
+        if (request.getStatus() != null) {
+            purchase.setStatus(request.getStatus().toUpperCase());
+        }
+        purchase.setImportShipment(importShipment);
+        purchase.setRemarks(request.getRemarks());
+
+        // Replace items
+        purchase.getItems().clear();
+        purchase.getItems().addAll(newItems);
+
+        // Update import shipment if linked
+        if (importShipment != null) {
+            if (totalBoxes != null) importShipment.setTotalBoxes(totalBoxes);
+            if (totalRmb != null) importShipment.setTotalRmb(totalRmb);
+            if (agentFeeBasis != null) importShipment.setAgentFeeBasis(agentFeeBasis);
+            if (agentRate != null) importShipment.setAgentRate(agentRate);
+            if (calculatedAgentCharges.compareTo(BigDecimal.ZERO) > 0) importShipment.setAgentCharges(calculatedAgentCharges);
+            if (grandTotal != null) importShipment.setTotalPurchaseValue(grandTotal);
+            importRepository.save(importShipment);
+        }
+
+        Purchase saved = purchaseRepository.save(purchase);
+        // 3. ADD STOCK FOR NEW ITEMS
+        stockService.addStockForPurchase(saved, saved.getItems(), currentUser);
+
         return toResponse(saved);
     }
 
@@ -407,13 +723,78 @@ public class PurchaseService {
     public void delete(UUID id, User currentUser) {
         Purchase purchase = purchaseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase invoice not found: " + id));
+
+        // Reverse linked financial payment transactions if any
+        reverseLinkedPurchasePayments(purchase);
+
         stockService.reverseStockForPurchase(purchase, currentUser);
         purchaseRepository.delete(purchase);
     }
 
+    private void recordInitialPurchasePayment(Purchase purchase, BigDecimal paidAmount, User currentUser) {
+        try {
+            Company company = purchase.getCompany();
+            BankAccount sourceAccount = bankAccountRepository.findByCompanyIdAndIsDefaultTrue(company.getId())
+                    .orElseGet(() -> bankAccountRepository.findByCompanyIdAndActiveTrueOrderByAccountNameAsc(company.getId())
+                            .stream().findFirst().orElse(null));
+
+            if (sourceAccount != null) {
+                sourceAccount.setCurrentBalance(sourceAccount.getCurrentBalance().subtract(paidAmount));
+                bankAccountRepository.save(sourceAccount);
+
+                long pmtCount = financialTransactionRepository.countByCompanyIdAndTransactionType(company.getId(), "PAYMENT") + 1;
+                String vNum = String.format("PMT-%s-%04d", DateTimeFormatter.ofPattern("yyMM").format(LocalDate.now()), pmtCount);
+
+                FinancialTransaction ft = FinancialTransaction.builder()
+                        .company(company)
+                        .voucherNumber(vNum)
+                        .transactionDate(purchase.getPurchaseDate())
+                        .transactionType("PAYMENT")
+                        .paymentMode("BANK_TRANSFER")
+                        .amount(paidAmount)
+                        .fromAccount(sourceAccount)
+                        .party(purchase.getSupplier())
+                        .partyType("SUPPLIER")
+                        .referenceInvoiceType("PURCHASE")
+                        .referenceInvoiceId(purchase.getId())
+                        .referenceInvoiceNumber(purchase.getPurchaseNumber())
+                        .status("COMPLETED")
+                        .notes("Initial supplier payment recorded upon creating Purchase Bill #" + purchase.getPurchaseNumber())
+                        .createdBy(currentUser)
+                        .build();
+
+                financialTransactionRepository.save(ft);
+                log.info("Recorded financial payment voucher #{} for Purchase Bill #{}", vNum, purchase.getPurchaseNumber());
+            }
+        } catch (Exception ex) {
+            log.error("Failed to auto-record financial payment for Purchase #{}: {}", purchase.getPurchaseNumber(), ex.getMessage(), ex);
+        }
+    }
+
+    private void reverseLinkedPurchasePayments(Purchase purchase) {
+        try {
+            List<FinancialTransaction> txns = financialTransactionRepository.findByCompanyIdAndReferenceInvoiceIdAndStatus(
+                    purchase.getCompany().getId(), purchase.getId(), "COMPLETED"
+            );
+            for (FinancialTransaction txn : txns) {
+                if (txn.getFromAccount() != null) {
+                    BankAccount fromAcc = txn.getFromAccount();
+                    fromAcc.setCurrentBalance(fromAcc.getCurrentBalance().add(txn.getAmount()));
+                    bankAccountRepository.save(fromAcc);
+                }
+                txn.setStatus("CANCELLED");
+                txn.setNotes((txn.getNotes() != null ? txn.getNotes() + " | " : "") + "Cancelled via Purchase #" + purchase.getPurchaseNumber() + " deletion");
+                financialTransactionRepository.save(txn);
+                log.info("Reversed financial payment voucher #{} for deleted Purchase #{}", txn.getVoucherNumber(), purchase.getPurchaseNumber());
+            }
+        } catch (Exception ex) {
+            log.error("Failed to reverse linked financial payments for Purchase #{}: {}", purchase.getPurchaseNumber(), ex.getMessage(), ex);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<SupplierPurchaseSummary> getSupplierSummaries(UUID companyId) {
-        List<Party> suppliers = partyRepository.findAccessibleByCompanyAndType(companyId, "SUPPLIER");
+        List<Party> suppliers = partyRepository.findActiveByCompanyAndType(companyId, "SUPPLIER");
         List<Purchase> allPurchases = purchaseRepository.findByCompanyIdOrderByPurchaseDateDesc(companyId);
 
         Map<UUID, List<Purchase>> bySupplier = allPurchases.stream()

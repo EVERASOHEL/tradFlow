@@ -58,42 +58,119 @@ export default function PurchaseDialog({
   products = [],
   companyId,
   initialSupplierId,
+  editPurchase = null,
 }) {
-  const [purchaseNumber, setPurchaseNumber] = useState(`PUR-${Date.now().toString().slice(-6)}`);
-  const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
-  const [supplierId, setSupplierId] = useState(initialSupplierId || suppliers[0]?.id || "");
-  const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState("");
-  const [supplierInvoiceDate, setSupplierInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
+  const isEditing = Boolean(editPurchase);
+  const [purchaseNumber, setPurchaseNumber] = useState(
+    editPurchase?.purchaseNumber || `PUR-${Date.now().toString().slice(-6)}`
+  );
+  const [purchaseDate, setPurchaseDate] = useState(
+    editPurchase?.purchaseDate ? editPurchase.purchaseDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
+  );
+  const [supplierId, setSupplierId] = useState(
+    editPurchase?.supplierId || editPurchase?.supplier?.id || initialSupplierId || suppliers[0]?.id || ""
+  );
+  const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(editPurchase?.supplierInvoiceNumber || "");
+  const [supplierInvoiceDate, setSupplierInvoiceDate] = useState(
+    editPurchase?.supplierInvoiceDate ? editPurchase.supplierInvoiceDate.slice(0, 10) : new Date().toISOString().slice(0, 10)
+  );
   // Default to NON_GST per user requirement for factory purchases from China
-  const [transactionType, setTransactionType] = useState("NON_GST");
-  const [importId, setImportId] = useState("");
-  const [currencyCode, setCurrencyCode] = useState("CNY");
-  const [exchangeRate, setExchangeRate] = useState(14.50);
+  const [transactionType, setTransactionType] = useState(editPurchase?.transactionType || "NON_GST");
+  const [importId, setImportId] = useState(editPurchase?.importId || editPurchase?.importShipment?.id || "");
+  const [currencyCode, setCurrencyCode] = useState(editPurchase?.currencyCode || "CNY");
+  const [exchangeRate, setExchangeRate] = useState(
+    editPurchase?.exchangeRate != null ? Number(editPurchase.exchangeRate) : 14.50
+  );
 
   // 3D Visualization states
   const [showContainer3D, setShowContainer3D] = useState(false);
   const [showCargo3D, setShowCargo3D] = useState(false);
   const [selected3DIndex, setSelected3DIndex] = useState(0);
 
-  const [remarks, setRemarks] = useState("");
+  const [remarks, setRemarks] = useState(editPurchase?.remarks || "");
 
-  const [items, setItems] = useState([createInitialItem(products[0])]);
+  const mapItemsFromPurchase = (pItems) => {
+    if (!pItems || pItems.length === 0) return [createInitialItem(products[0])];
+    return pItems.map((it) => {
+      const p = products.find((x) => x.id === (it.product?.id || it.productId));
+      const pkg = extractPackaging(p);
+      const ppb = Number(it.piecesPerBox || pkg.piecesPerBox || 1);
+      const qty = Number(it.quantity || 0);
+      const calculatedBoxes = it.boxCount != null ? Number(it.boxCount) : (ppb > 0 ? (qty % ppb === 0 ? qty / ppb : Number((qty / ppb).toFixed(2))) : 0);
+      return {
+        productId: it.product?.id || it.productId || "",
+        packagingType: it.packagingType || "PIECE",
+        piecesPerBox: ppb,
+        boxCount: calculatedBoxes,
+        quantity: qty,
+        rate: Number(it.rate || 0),
+        discountPercent: Number(it.discountPercent || 0),
+        discountAmount: Number(it.discountAmount || 0),
+        taxRate: Number(it.taxRate || 0),
+        length: it.length != null ? Number(it.length) : pkg.length,
+        width: it.width != null ? Number(it.width) : pkg.width,
+        height: it.height != null ? Number(it.height) : pkg.height,
+        dimensionUnit: it.dimensionUnit || pkg.dimensionUnit || "cm",
+        netWeight: it.netWeight != null ? Number(it.netWeight) : pkg.netWeight,
+        grossWeight: it.grossWeight != null ? Number(it.grossWeight) : pkg.grossWeight,
+        weightUnit: it.weightUnit || pkg.weightUnit || "kg",
+      };
+    });
+  };
+
+  const [items, setItems] = useState(() => {
+    if (editPurchase?.items && editPurchase.items.length > 0) {
+      return mapItemsFromPurchase(editPurchase.items);
+    }
+    return [createInitialItem(products[0])];
+  });
 
   // China-to-warehouse logistics & landed cost expense
-  const [otherCharges, setOtherCharges] = useState(0);
-  const [roundOff, setRoundOff] = useState(0);
-  const [paidAmount, setPaidAmount] = useState(0);
+  const [otherCharges, setOtherCharges] = useState(
+    editPurchase?.otherCharges != null ? Number(editPurchase.otherCharges) : 0
+  );
+  const [roundOff, setRoundOff] = useState(
+    editPurchase?.roundOff != null ? Number(editPurchase.roundOff) : 0
+  );
+  const [paidAmount, setPaidAmount] = useState(
+    editPurchase?.paidAmount != null ? Number(editPurchase.paidAmount) : 0
+  );
 
   // Selected supplier & linked import
   const selectedSupplier = suppliers.find((s) => s.id === supplierId);
   const isChinaSupplier = !selectedSupplier || selectedSupplier.country === "China" || !selectedSupplier.gstin;
 
   useEffect(() => {
-    if (selectedSupplier && selectedSupplier.country === "China") {
+    if (editPurchase) {
+      setPurchaseNumber(editPurchase.purchaseNumber || "");
+      if (editPurchase.purchaseDate) setPurchaseDate(editPurchase.purchaseDate.slice(0, 10));
+      if (editPurchase.supplierId || editPurchase.supplier?.id) {
+        setSupplierId(editPurchase.supplierId || editPurchase.supplier?.id);
+      }
+      setSupplierInvoiceNumber(editPurchase.supplierInvoiceNumber || "");
+      if (editPurchase.supplierInvoiceDate) setSupplierInvoiceDate(editPurchase.supplierInvoiceDate.slice(0, 10));
+      if (editPurchase.transactionType) setTransactionType(editPurchase.transactionType);
+      if (editPurchase.importId || editPurchase.importShipment?.id) {
+        setImportId(editPurchase.importId || editPurchase.importShipment?.id);
+      }
+      if (editPurchase.currencyCode) setCurrencyCode(editPurchase.currencyCode);
+      if (editPurchase.exchangeRate != null) setExchangeRate(Number(editPurchase.exchangeRate));
+      setRemarks(editPurchase.remarks || "");
+      setOtherCharges(editPurchase.otherCharges != null ? Number(editPurchase.otherCharges) : 0);
+      setRoundOff(editPurchase.roundOff != null ? Number(editPurchase.roundOff) : 0);
+      setPaidAmount(editPurchase.paidAmount != null ? Number(editPurchase.paidAmount) : 0);
+      if (editPurchase.items && editPurchase.items.length > 0) {
+        setItems(mapItemsFromPurchase(editPurchase.items));
+      }
+    }
+  }, [editPurchase]);
+
+  useEffect(() => {
+    if (!editPurchase && selectedSupplier && selectedSupplier.country === "China") {
       setCurrencyCode("CNY");
       setTransactionType("NON_GST");
     }
-  }, [selectedSupplier]);
+  }, [selectedSupplier, editPurchase]);
 
   // When linked import changes, pre-fill shipment settings
   const handleImportChange = (id) => {
@@ -348,7 +425,7 @@ export default function PurchaseDialog({
       })),
     };
 
-    onSave(payload);
+    onSave(payload, editPurchase?.id);
   };
 
   return (
@@ -357,7 +434,7 @@ export default function PurchaseDialog({
         <div className="product-modal-head">
           <div>
             <p className="access-kicker">Purchases &amp; China Import Procurement</p>
-            <h2>Create Purchase Invoice</h2>
+            <h2>{isEditing ? `Edit Purchase Invoice #${purchaseNumber}` : "Create Purchase Invoice"}</h2>
           </div>
           <button type="button" className="access-close" onClick={onClose} aria-label="Close dialog">
             ×
@@ -366,7 +443,7 @@ export default function PurchaseDialog({
 
         {error && (
           <ErrorMessage style={{ marginBottom: "12px" }}>
-            {error?.data?.message || error?.error || "Failed to create purchase invoice."}
+            {error?.data?.message || error?.error || (isEditing ? "Failed to update purchase invoice." : "Failed to create purchase invoice.")}
           </ErrorMessage>
         )}
 
@@ -466,12 +543,12 @@ export default function PurchaseDialog({
           </div>
 
           <div className="product-dialog-field">
-            <label>Link to China Import Shipment (LCL)</label>
+            <label>Link to Import Shipment (LCL / FCL)</label>
             <select value={importId} onChange={(e) => handleImportChange(e.target.value)}>
               <option value="">-- None / Standalone Order --</option>
               {imports.map((imp) => (
                 <option key={imp.id} value={imp.id}>
-                  {imp.importNumber} — {imp.supplierName || "China Shipment"}
+                  {imp.importNumber} ({imp.shipmentMode || "LCL"}) — {imp.supplierName || "Import Shipment"}
                 </option>
               ))}
             </select>
@@ -483,7 +560,7 @@ export default function PurchaseDialog({
           <div className="cbm-container-header">
             <div className="cbm-container-title">
               <span style={{ fontSize: "16px" }}>🚢</span>
-              <span>LCL Cargo Consolidation &amp; CBM Container View</span>
+              <span>Cargo Consolidation &amp; CBM Container View (LCL / FCL)</span>
               <span className="cbm-container-badge">CBM Goods</span>
             </div>
 
@@ -1229,7 +1306,7 @@ export default function PurchaseDialog({
             Cancel
           </Button>
           <Button type="submit" isLoading={isLoading}>
-            Record Purchase Invoice
+            {isEditing ? "Update Purchase Invoice" : "Record Purchase Invoice"}
           </Button>
         </div>
       </form>

@@ -175,10 +175,9 @@ public class StockService {
             List<Predicate> predicates = new ArrayList<>();
 
             if (companyId != null) {
-                predicates.add(cb.or(
-                        cb.equal(root.get("company").get("id"), companyId),
-                        cb.isNull(root.get("company"))
-                ));
+                predicates.add(cb.equal(root.get("company").get("id"), companyId));
+            } else {
+                predicates.add(cb.disjunction());
             }
 
             predicates.add(cb.isTrue(root.get("active")));

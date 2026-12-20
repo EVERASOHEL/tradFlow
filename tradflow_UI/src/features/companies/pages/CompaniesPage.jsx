@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../../../components/common/Button/Button";
 import ErrorMessage from "../../../components/common/ErrorMessage/ErrorMessage";
+import Loader from "../../../components/common/Loader/Loader";
 import { useActiveCompany } from "../../../hooks/useActiveCompany";
 import { ROUTES } from "../../../constants/route.constants";
 import { useCreateCompanyMutation, useDeleteCompanyMutation, useGetCompaniesQuery, useUpdateCompanyMutation } from "../companiesApi";
 import "../companies.css";
+import StateAutocomplete from "../../../components/common/StateAutocomplete/StateAutocomplete";
+import { getStateDisplayName, getStateFromGstin, INDIAN_STATES } from "../../../constants/indianStates";
 
 function getRecords(data) {
   if (Array.isArray(data)) return data;
@@ -31,12 +34,16 @@ const EMPTY = {
   country: "India",
   currencyCode: "INR",
   financialYearStart: "",
+  smtpHost: "smtp.gmail.com",
+  smtpPort: 587,
+  smtpUsername: "",
+  smtpPassword: "",
   active: true,
 };
 
 export default function CompaniesPage() {
   const navigate = useNavigate();
-  const { selectCompany } = useActiveCompany();
+  const { activeCompany, selectCompany } = useActiveCompany();
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -58,7 +65,7 @@ export default function CompaniesPage() {
 
   const handleLaunchCompany = (company) => {
     selectCompany(company);
-    navigate(ROUTES.DASHBOARD);
+    navigate(ROUTES.SALES);
   };
 
   const { data, isLoading, error, refetch } = useGetCompaniesQuery({
@@ -116,13 +123,25 @@ export default function CompaniesPage() {
       accountNumber: values.accountNumber || null,
       ifscCode: values.ifscCode || null,
       upiId: values.upiId || null,
+      smtpHost: values.smtpHost?.trim() || null,
+      smtpPort: values.smtpPort ? Number(values.smtpPort) : null,
+      smtpUsername: values.smtpUsername?.trim() || null,
+      smtpPassword: values.smtpPassword?.trim() || null,
     };
 
     try {
       if (draft?.id) {
-        await updateCompany({ id: draft.id, ...payload }).unwrap();
+        const updatedRes = await updateCompany({ id: draft.id, ...payload }).unwrap();
+        const updatedComp = updatedRes?.responseObj ?? updatedRes?.data ?? updatedRes;
+        if (updatedComp?.id && activeCompany?.id === updatedComp.id) {
+          selectCompany(updatedComp);
+        }
       } else {
-        await createCompany(payload).unwrap();
+        const createdRes = await createCompany(payload).unwrap();
+        const createdComp = createdRes?.responseObj ?? createdRes?.data ?? createdRes;
+        if (createdComp?.id) {
+          selectCompany(createdComp);
+        }
         // Clear filters so the newly created company is immediately visible
         setSearch("");
         setDebouncedSearch("");
@@ -155,6 +174,14 @@ export default function CompaniesPage() {
         <Button size="sm" onClick={() => setDraft(EMPTY)}>
           + Create company
         </Button>
+      </div>
+
+      {/* Multi-Company Workspace Banner */}
+      <div className="company-architecture-banner">
+        <div className="company-architecture-banner__icon">🏢</div>
+        <div className="company-architecture-banner__text">
+          <strong>Multi-Company Enterprise Architecture:</strong> Create and manage multiple companies here. Each company has its own isolated Products, Stock, Parties (Customers &amp; Suppliers), Purchases, Sales, and Financial Books. Assign companies to users under <em>Settings → Users</em>.
+        </div>
       </div>
 
       {/* Toolbar: Search, Filters & Counter */}
@@ -255,7 +282,7 @@ export default function CompaniesPage() {
               </datalist>
             </label>
             <label className="filter-control">
-              <span className="filter-control__label">State ID</span>
+              <span className="filter-control__label">State</span>
               <input
                 type="text"
                 className="filter-control__select"
@@ -268,8 +295,8 @@ export default function CompaniesPage() {
                 }}
               />
               <datalist id="state-filter-options">
-                {stateOptions.map((state) => (
-                  <option key={state} value={state} />
+                {INDIAN_STATES.map((st) => (
+                  <option key={st.code} value={st.code} label={`${st.name} (${st.gstCode})`} />
                 ))}
               </datalist>
             </label>
@@ -338,7 +365,7 @@ export default function CompaniesPage() {
       {/* Main Table Card */}
       <section className="company-card">
         {isLoading ? (
-          <p className="access-empty" style={{ padding: "40px", textAlign: "center" }}>Loading companies...</p>
+          <Loader variant="table" columns={9} rows={6} label="Synchronizing companies..." />
         ) : filtered.length === 0 ? (
           <p className="access-empty" style={{ padding: "40px", textAlign: "center" }}>No companies found matching criteria.</p>
         ) : (
@@ -364,21 +391,23 @@ export default function CompaniesPage() {
                       <code>{company.companyCode}</code>
                     </td>
                     <td className="col-name">
-                      <button
-                        type="button"
-                        className="company-name-link"
-                        onClick={() => handleLaunchCompany(company)}
-                        title="Open and work in this company workspace"
-                      >
-                        <span>{company.companyName}</span>
-                        <span className="company-link-arrow">↗</span>
-                      </button>
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <button
+                          type="button"
+                          className="company-name-link"
+                          onClick={() => handleLaunchCompany(company)}
+                          title="Open workspace for this company"
+                        >
+                          <span>{company.companyName}</span>
+                          <span className="company-link-arrow">↗</span>
+                        </button>
+                      </div>
                     </td>
                     <td className="col-trade">{company.tradeName || "—"}</td>
                     <td className="col-email">{company.email || "—"}</td>
                     <td className="col-phone">{company.phone || "—"}</td>
                     <td className="col-city">{company.city || "—"}</td>
-                    <td className="col-state">{company.stateId ?? company.state ?? "—"}</td>
+                    <td className="col-state">{getStateDisplayName(company.stateId) || company.state || "—"}</td>
                     <td className="col-status">
                       <span className={`company-status-pill ${company.active ? "company-status-pill--active" : "company-status-pill--inactive"}`}>
                         {company.active ? "Active" : "Inactive"}
@@ -465,6 +494,21 @@ export default function CompaniesPage() {
 }
 
 function CompanyDialog({ draft, onClose, onSave, isLoading, error }) {
+  const [selectedStateId, setSelectedStateId] = useState(draft.stateId ?? "");
+  const [gstinValue, setGstinValue] = useState(draft.gstin ?? "");
+
+  const handleGstinChange = (e) => {
+    const val = e.target.value.toUpperCase();
+    setGstinValue(val);
+    const autoState = getStateFromGstin(val);
+    if (autoState) {
+      setSelectedStateId(autoState.code);
+    }
+  };
+
+  const handleStateChange = (stateObj) => {
+    setSelectedStateId(stateObj ? stateObj.code : "");
+  };
   return (
     <div className="access-modal-backdrop">
       <form className="company-modal-dialog" onSubmit={onSave}>
@@ -510,7 +554,14 @@ function CompanyDialog({ draft, onClose, onSave, isLoading, error }) {
 
           <div className="company-dialog-field">
             <label htmlFor="gstin">GSTIN</label>
-            <input id="gstin" name="gstin" defaultValue={draft.gstin} maxLength={15} placeholder="15-digit GSTIN" />
+            <input
+              id="gstin"
+              name="gstin"
+              value={gstinValue}
+              onChange={handleGstinChange}
+              maxLength={15}
+              placeholder="15-digit GSTIN (e.g. 24AABCT1234F1Z9)"
+            />
           </div>
 
           <div className="company-dialog-field">
@@ -524,8 +575,14 @@ function CompanyDialog({ draft, onClose, onSave, isLoading, error }) {
           </div>
 
           <div className="company-dialog-field">
-            <label htmlFor="stateId">State ID</label>
-            <input id="stateId" name="stateId" defaultValue={draft.stateId ?? ""} type="number" placeholder="State code or ID" />
+            <label htmlFor="stateId">State (India) *</label>
+            <StateAutocomplete
+              id="stateId"
+              name="stateId"
+              value={selectedStateId}
+              onChange={handleStateChange}
+              placeholder="Search Indian State (e.g. Gujarat, 24, Delhi)..."
+            />
           </div>
 
           <div className="company-dialog-field">
@@ -560,7 +617,11 @@ function CompanyDialog({ draft, onClose, onSave, isLoading, error }) {
 
           <div className="company-dialog-field" style={{ justifyContent: "center" }}>
             <label className="company-dialog-checkbox">
-              <input type="checkbox" name="active" defaultChecked={draft.active !== false} />
+              <input
+                type="checkbox"
+                name="active"
+                defaultChecked={draft.active !== false}
+              />
               Active status
             </label>
           </div>
@@ -599,6 +660,66 @@ function CompanyDialog({ draft, onClose, onSave, isLoading, error }) {
           <div className="company-dialog-field">
             <label htmlFor="upiId">UPI ID / VPA</label>
             <input id="upiId" name="upiId" defaultValue={draft.upiId || ""} maxLength={100} placeholder="e.g. company@ybl" />
+          </div>
+
+          <div className="company-dialog-field company-dialog-field--full" style={{ marginTop: "12px" }}>
+            <div style={{
+              fontSize: "0.7rem",
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.06em",
+              color: "#7c3aed",
+              marginBottom: "8px",
+              paddingBottom: "4px",
+              borderBottom: "1px solid #ddd6fe",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}>
+              <span>✉️ Email / SMTP Settings (For Sending Sales Invoices)</span>
+              <span style={{
+                fontSize: "0.66rem",
+                padding: "1px 8px",
+                borderRadius: "999px",
+                background: draft.smtpConfigured ? "#dcfce7" : "#fef3c7",
+                color: draft.smtpConfigured ? "#15803d" : "#b45309",
+                textTransform: "none",
+              }}>
+                {draft.smtpConfigured ? "Configured" : "Not Configured"}
+              </span>
+            </div>
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="smtpHost">SMTP Host</label>
+            <input id="smtpHost" name="smtpHost" defaultValue={draft.smtpHost || "smtp.gmail.com"} maxLength={150} placeholder="smtp.gmail.com" />
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="smtpPort">SMTP Port</label>
+            <input id="smtpPort" name="smtpPort" type="number" defaultValue={draft.smtpPort || 587} placeholder="587" />
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="smtpUsername">Sender Email</label>
+            <input id="smtpUsername" name="smtpUsername" type="email" defaultValue={draft.smtpUsername || draft.email || ""} maxLength={150} placeholder="yourbusiness@gmail.com" />
+          </div>
+
+          <div className="company-dialog-field">
+            <label htmlFor="smtpPassword">
+              App Password{" "}
+              {draft.smtpConfigured && (
+                <span style={{ fontWeight: 400, color: "#64748b", fontSize: "0.68rem" }}>(leave blank to keep saved)</span>
+              )}
+            </label>
+            <input
+              id="smtpPassword"
+              name="smtpPassword"
+              type="password"
+              defaultValue=""
+              maxLength={255}
+              placeholder={draft.smtpConfigured ? "••••••••••••" : "16-char Gmail App Password"}
+            />
           </div>
         </div>
 
